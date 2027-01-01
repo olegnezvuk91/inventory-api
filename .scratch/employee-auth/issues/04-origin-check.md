@@ -1,6 +1,6 @@
 # 04: Reject requests from foreign websites
 
-Status: ready-for-agent
+Status: done
 
 Blocked by: 03
 
