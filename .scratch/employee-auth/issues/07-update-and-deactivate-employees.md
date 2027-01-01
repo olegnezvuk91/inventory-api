@@ -1,6 +1,6 @@
 # 07: Update, deactivate and reactivate employees
 
-Status: ready-for-agent
+Status: done
 
 Blocked by: 06
 
@@ -16,32 +16,32 @@ An admin corrects the name or email of an employee, changes their role, and deac
 
 ### Changes
 
-- [ ] `PATCH /employees/:id` changes any of `name`, `email`, `role` and `isActive`, and returns `200` and the employee.
-- [ ] An empty body, an unknown field or an invalid value returns `400 VALIDATION_ERROR` and changes nothing.
-- [ ] An invalid `id` returns `400`, and one that does not exist returns `404`. Staff get `403`.
-- [ ] A taken email returns `409 EMAIL_TAKEN`, also for simultaneous requests.
-- [ ] A new role takes effect on the next request of the employee. Changing a role or an email does not end sessions.
+- [x] `PATCH /employees/:id` changes any of `name`, `email`, `role` and `isActive`, and returns `200` and the employee.
+- [x] An empty body, an unknown field or an invalid value returns `400 VALIDATION_ERROR` and changes nothing.
+- [x] An invalid `id` returns `400`, and one that does not exist returns `404`. Staff get `403`.
+- [x] A taken email returns `409 EMAIL_TAKEN`, also for simultaneous requests.
+- [x] A new role takes effect on the next request of the employee. Changing a role or an email does not end sessions.
 
 ### Deactivation
 
-- [ ] Deactivation and the deletion of all sessions of the employee are one transaction. Their old tokens return `401` at once.
-- [ ] A deactivated employee cannot log in. The response is identical to the one for a wrong password and an unknown email, and Argon2id runs in all three cases.
-- [ ] A deactivated employee stays in the list and can be viewed.
-- [ ] After reactivation the employee can log in, and their old sessions still do not work.
+- [x] Deactivation and the deletion of all sessions of the employee are one transaction. Their old tokens return `401` at once.
+- [x] A deactivated employee cannot log in. The response is identical to the one for a wrong password and an unknown email, and Argon2id runs in all three cases.
+- [x] A deactivated employee stays in the list and can be viewed.
+- [x] After reactivation the employee can log in, and their old sessions still do not work.
 
 ### Own role and status
 
-- [ ] An admin who changes their own role or status gets `409 CANNOT_MODIFY_SELF`, and nothing in the request is applied.
-- [ ] An admin can change their own name and email, also if the request repeats their current role or status.
+- [x] An admin who changes their own role or status gets `409 CANNOT_MODIFY_SELF`, and nothing in the request is applied.
+- [x] An admin can change their own name and email, also if the request repeats their current role or status.
 
 ### Race conditions
 
-- [ ] `PATCH` checks the session, status and role of the admin again in its transaction.
-- [ ] When two admins deactivate or demote each other at the same time, the later request changes nothing. It gets `401` after a deactivation or `403` after a demotion, and at least one active admin remains.
-- [ ] Deactivation while the password is being verified during login creates no session and returns `401 INVALID_CREDENTIALS`.
-- [ ] If the admin loses the role `admin` while the password is being hashed during employee creation, the result is `403 FORBIDDEN`. If they are deactivated, it is `401 UNAUTHENTICATED`. Nothing is created in either case.
-- [ ] The README describes the endpoint.
-- [ ] Tests, lint, typecheck and the format check pass, and the code review is done.
+- [x] `PATCH` checks the session, status and role of the admin again in its transaction.
+- [x] When two admins deactivate or demote each other at the same time, the later request changes nothing. It gets `401` after a deactivation or `403` after a demotion, and at least one active admin remains.
+- [x] Deactivation while the password is being verified during login creates no session and returns `401 INVALID_CREDENTIALS`.
+- [x] If the admin loses the role `admin` while the password is being hashed during employee creation, the result is `403 FORBIDDEN`. If they are deactivated, it is `401 UNAUTHENTICATED`. Nothing is created in either case.
+- [x] The README describes the endpoint.
+- [x] Tests, lint, typecheck and the format check pass, and the code review is done.
 
 ## Testing
 
