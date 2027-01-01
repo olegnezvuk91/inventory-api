@@ -1,6 +1,6 @@
 # 08: Reset the password of an employee
 
-Status: ready-for-agent
+Status: done
 
 Blocked by: 07
 
@@ -14,19 +14,19 @@ An admin sets a new password for another employee who forgot theirs. Everyone wh
 
 ## Acceptance criteria
 
-- [ ] `PUT /employees/:id/password` returns `204`. The new password works and the old one does not.
-- [ ] The password change and the deletion of all sessions of the employee are one transaction.
-- [ ] The rules for a new password apply, and the password is not trimmed. An invalid password returns `400 VALIDATION_ERROR` and changes nothing.
-- [ ] An admin who uses their own `id` gets `409 CANNOT_MODIFY_SELF`, and their password and sessions do not change.
-- [ ] An invalid `id` returns `400`, and one that does not exist returns `404`. Staff get `403`.
-- [ ] A reset for a deactivated employee changes the password but does not reactivate them.
-- [ ] Logout of the admin while the password is being hashed returns `401 UNAUTHENTICATED` and changes nothing.
-- [ ] Loss of the role `admin` while the password is being hashed returns `403 FORBIDDEN` and changes nothing.
-- [ ] Deactivation of the admin while the password is being hashed returns `401 UNAUTHENTICATED`. The password and the sessions of the target employee do not change. A test covers this.
-- [ ] A reset while the old password is being verified during login creates no session and returns `401 INVALID_CREDENTIALS`.
-- [ ] Passwords and hashes are absent from responses and logs.
-- [ ] The README describes the endpoint.
-- [ ] Tests, lint, typecheck and the format check pass, and the code review is done.
+- [x] `PUT /employees/:id/password` returns `204`. The new password works and the old one does not.
+- [x] The password change and the deletion of all sessions of the employee are one transaction.
+- [x] The rules for a new password apply, and the password is not trimmed. An invalid password returns `400 VALIDATION_ERROR` and changes nothing.
+- [x] An admin who uses their own `id` gets `409 CANNOT_MODIFY_SELF`, and their password and sessions do not change.
+- [x] An invalid `id` returns `400`, and one that does not exist returns `404`. Staff get `403`.
+- [x] A reset for a deactivated employee changes the password but does not reactivate them.
+- [x] Logout of the admin while the password is being hashed returns `401 UNAUTHENTICATED` and changes nothing.
+- [x] Loss of the role `admin` while the password is being hashed returns `403 FORBIDDEN` and changes nothing.
+- [x] Deactivation of the admin while the password is being hashed returns `401 UNAUTHENTICATED`. The password and the sessions of the target employee do not change. A test covers this.
+- [x] A reset while the old password is being verified during login creates no session and returns `401 INVALID_CREDENTIALS`.
+- [x] Passwords and hashes are absent from responses and logs.
+- [x] The README describes the endpoint.
+- [x] Tests, lint, typecheck and the format check pass, and the code review is done.
 
 ## Testing
 
