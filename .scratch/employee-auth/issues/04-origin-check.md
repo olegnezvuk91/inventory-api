@@ -14,17 +14,17 @@ A malicious website cannot make the browser of an employee change anything throu
 
 ## Acceptance criteria
 
-- [ ] Every request with a method other than `GET`, `HEAD` or `OPTIONS` passes the `Origin` check, including login and logout.
-- [ ] A request with the configured origin or without `Origin` is accepted.
-- [ ] A foreign origin and `null` return `403 ORIGIN_NOT_ALLOWED`. The comparison is exact: another scheme, port or subdomain is foreign.
-- [ ] If `ALLOWED_ORIGIN` is not set, every present `Origin` is rejected.
-- [ ] A rejected login creates no session, and a rejected logout keeps the session valid.
-- [ ] The check runs first: a foreign origin without a session returns `403`, and a foreign origin with malformed JSON returns `403`.
-- [ ] `GET` requests are not checked.
-- [ ] No CORS headers are sent.
-- [ ] An `ALLOWED_ORIGIN` that is not one exact origin stops the start with a clear error, for example a value with a path, a list or `null`.
-- [ ] The README and `.env.example` describe `ALLOWED_ORIGIN`.
-- [ ] Tests, lint, typecheck and the format check pass, and the code review is done.
+- [x] Every request with a method other than `GET`, `HEAD` or `OPTIONS` passes the `Origin` check, including login and logout.
+- [x] A request with the configured origin or without `Origin` is accepted.
+- [x] A foreign origin and `null` return `403 ORIGIN_NOT_ALLOWED`. The comparison is exact: another scheme, port or subdomain is foreign.
+- [x] If `ALLOWED_ORIGIN` is not set, every present `Origin` is rejected.
+- [x] A rejected login creates no session, and a rejected logout keeps the session valid.
+- [x] The check runs first: a foreign origin without a session returns `403`, and a foreign origin with malformed JSON returns `403`.
+- [x] `GET` requests are not checked.
+- [x] No CORS headers are sent.
+- [x] An `ALLOWED_ORIGIN` that is not one exact origin stops the start with a clear error, for example a value with a path, a list or `null`.
+- [x] The README and `.env.example` describe `ALLOWED_ORIGIN`.
+- [x] Tests, lint, typecheck and the format check pass, and the code review is done.
 
 ## Testing
 
