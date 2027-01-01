@@ -61,3 +61,7 @@ Write commit messages in English, in Conventional Commits format. In ticket comm
 
 - `feat(01-register): add user registration endpoint`
 - `docs(01-register): mark ticket as done`
+
+## Completed features
+
+Completed feature specifications and tickets are retained in `.scratch/` for mentor review and historical reference. Do not read completed specifications or tickets by default when working on new features. Read them only when explicitly requested or when necessary to resolve a dependency.
