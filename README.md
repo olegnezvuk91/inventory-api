@@ -1,6 +1,6 @@
 # Inventory API
 
-Inventory API for a small shop. It currently has a health check, login for employees, endpoints for admins to create, view, change and deactivate employees, and a command that creates the first admin. There are no inventory endpoints yet.
+Inventory API for a small shop. It currently has a health check, login for employees, endpoints for admins to create, view, change and deactivate employees and reset their passwords, and a command that creates the first admin. There are no inventory endpoints yet.
 
 Stack: Node.js, TypeScript, Express 5, Drizzle ORM and SQLite.
 
@@ -74,16 +74,17 @@ You can run the command again at any time to create another admin, for example i
 
 Every endpoint requires a session, except `GET /health` and `POST /auth/login`. An unknown path returns `401` without a session and `404` with one.
 
-| Method and path        | Access        | Input                                      | Success                              |
-| ---------------------- | ------------- | ------------------------------------------ | ------------------------------------ |
-| `GET /health`          | public        | none                                       | `200`, `{"status":"ok"}`             |
-| `POST /auth/login`     | public        | `email`, `password`                        | `200`, the employee, session cookie  |
-| `GET /auth/me`         | authenticated | none                                       | `200`, the logged-in employee        |
-| `POST /auth/logout`    | authenticated | none                                       | `204`, the session cookie is cleared |
-| `POST /employees`      | admin         | `name`, `email`, `role`, `password`        | `201`, the new employee              |
-| `GET /employees`       | admin         | none                                       | `200`, an array of all employees     |
-| `GET /employees/:id`   | admin         | none                                       | `200`, the employee                  |
-| `PATCH /employees/:id` | admin         | any of `name`, `email`, `role`, `isActive` | `200`, the changed employee          |
+| Method and path               | Access        | Input                                      | Success                              |
+| ----------------------------- | ------------- | ------------------------------------------ | ------------------------------------ |
+| `GET /health`                 | public        | none                                       | `200`, `{"status":"ok"}`             |
+| `POST /auth/login`            | public        | `email`, `password`                        | `200`, the employee, session cookie  |
+| `GET /auth/me`                | authenticated | none                                       | `200`, the logged-in employee        |
+| `POST /auth/logout`           | authenticated | none                                       | `204`, the session cookie is cleared |
+| `POST /employees`             | admin         | `name`, `email`, `role`, `password`        | `201`, the new employee              |
+| `GET /employees`              | admin         | none                                       | `200`, an array of all employees     |
+| `GET /employees/:id`          | admin         | none                                       | `200`, the employee                  |
+| `PATCH /employees/:id`        | admin         | any of `name`, `email`, `role`, `isActive` | `200`, the changed employee          |
+| `PUT /employees/:id/password` | admin         | `password`                                 | `204`                                |
 
 `POST /auth/login` needs a JSON body and `Content-Type: application/json`. The letter case of the email does not matter. The session ends 7 days after login, and use does not extend it. Its token is only in the `HttpOnly` cookie `session`, never in the response body.
 
@@ -144,6 +145,10 @@ Only an admin can use the `/employees` endpoints. Staff always get `403`, also w
 
 Admins can change their own name and email, but not their own role or status: that returns `409`. So at least one active admin always remains. If the admin logs out, is deactivated or loses the role before the change is stored, the request returns `401` or `403` and changes nothing.
 
+`PUT /employees/:id/password` sets a new password for another employee, for example if they forgot theirs. It needs a JSON body and `Content-Type: application/json`. The rules for the password are the same as for a new employee. All sessions of the employee end at once, and only the new password works. A deactivated employee gets the new password too, but stays deactivated.
+
+Admins cannot reset their own password with this endpoint: that returns `409`. If the admin logs out, is deactivated or loses the role before the new password is stored, the request returns `401` or `403` and changes nothing.
+
 ```sh
 # employee.json: {"name":"Taras Bondar","email":"taras@shop.example","role":"staff","password":"..."}
 curl -i -b cookies.txt -H "Content-Type: application/json" -d @employee.json http://localhost:3000/employees
@@ -151,29 +156,31 @@ curl -i -b cookies.txt http://localhost:3000/employees
 curl -i -b cookies.txt http://localhost:3000/employees/2
 curl -i -b cookies.txt -X PATCH -H "Content-Type: application/json" -d '{"role":"admin"}' http://localhost:3000/employees/2
 curl -i -b cookies.txt -X PATCH -H "Content-Type: application/json" -d '{"isActive":false}' http://localhost:3000/employees/2
+# password.json: {"password":"..."}
+curl -i -b cookies.txt -X PUT -H "Content-Type: application/json" -d @password.json http://localhost:3000/employees/2/password
 ```
 
-Delete `employee.json` afterwards. It contains a password.
+Delete `employee.json` and `password.json` afterwards. Both contain passwords.
 
 ### Errors
 
 Errors have the format `{"error":{"code":"...","message":"..."}}`:
 
-| Status | Code                     | When                                                 |
-| ------ | ------------------------ | ---------------------------------------------------- |
-| `400`  | `INVALID_JSON`           | The body is malformed JSON                           |
-| `400`  | `VALIDATION_ERROR`       | The input is invalid. The message names the fields   |
-| `401`  | `UNAUTHENTICATED`        | The session is missing, unknown, expired or ended    |
-| `401`  | `INVALID_CREDENTIALS`    | Login failed. The reason is not given                |
-| `403`  | `ORIGIN_NOT_ALLOWED`     | The `Origin` header is not `ALLOWED_ORIGIN`          |
-| `403`  | `FORBIDDEN`              | The role of the employee does not allow the action   |
-| `404`  | `NOT_FOUND`              | The path or the employee does not exist              |
-| `409`  | `EMAIL_TAKEN`            | Another employee already has the email               |
-| `409`  | `CANNOT_MODIFY_SELF`     | Admins cannot change their own role or status        |
-| `413`  | `PAYLOAD_TOO_LARGE`      | The body is too large                                |
-| `415`  | `UNSUPPORTED_MEDIA_TYPE` | The body is not `application/json`                   |
-| `429`  | `TOO_MANY_REQUESTS`      | A login limit is exceeded                            |
-| `500`  | `INTERNAL_SERVER_ERROR`  | An unexpected error. The details are only in the log |
+| Status | Code                     | When                                                                       |
+| ------ | ------------------------ | -------------------------------------------------------------------------- |
+| `400`  | `INVALID_JSON`           | The body is malformed JSON                                                 |
+| `400`  | `VALIDATION_ERROR`       | The input is invalid. The message names the fields                         |
+| `401`  | `UNAUTHENTICATED`        | The session is missing, unknown, expired or ended                          |
+| `401`  | `INVALID_CREDENTIALS`    | Login failed. The reason is not given                                      |
+| `403`  | `ORIGIN_NOT_ALLOWED`     | The `Origin` header is not `ALLOWED_ORIGIN`                                |
+| `403`  | `FORBIDDEN`              | The role of the employee does not allow the action                         |
+| `404`  | `NOT_FOUND`              | The path or the employee does not exist                                    |
+| `409`  | `EMAIL_TAKEN`            | Another employee already has the email                                     |
+| `409`  | `CANNOT_MODIFY_SELF`     | Admins cannot change their own role or status, or reset their own password |
+| `413`  | `PAYLOAD_TOO_LARGE`      | The body is too large                                                      |
+| `415`  | `UNSUPPORTED_MEDIA_TYPE` | The body is not `application/json`                                         |
+| `429`  | `TOO_MANY_REQUESTS`      | A login limit is exceeded                                                  |
+| `500`  | `INTERNAL_SERVER_ERROR`  | An unexpected error. The details are only in the log                       |
 
 ## Run the tests
 

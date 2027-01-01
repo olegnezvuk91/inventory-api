@@ -54,6 +54,11 @@ const updateEmployeeSchema = z
     when: ({ issues }) => issues.length === 0,
   });
 
+const resetPasswordSchema = z.object(
+  { password: newPasswordSchema },
+  "must be a JSON object",
+);
+
 type EmployeeChanges = z.output<typeof updateEmployeeSchema>;
 
 export function createEmployeesRouter({
@@ -121,6 +126,34 @@ export function createEmployeesRouter({
     res.json(toEmployeeResponse(employee));
   });
 
+  router.put<{ id: string }>(
+    "/employees/:id/password",
+    jsonBody,
+    async (req, res) => {
+      const id = parseId(req.params.id);
+      const { password } = validateBody(resetPasswordSchema, req.body);
+      // The session and the role can change while the body arrives.
+      const admin = recheckAdmin(db, getCurrentSessionToken(res));
+      // Otherwise a stolen session could replace the password of its admin.
+      if (admin.id === id) {
+        throw cannotModifySelf("You cannot reset your own password");
+      }
+      const passwordHash = await passwordHasher.hash(password);
+
+      // They can also change during hashing. Immediate, so that no other process
+      // can write between the check and the update.
+      db.transaction(
+        (tx) => {
+          recheckAdmin(tx, getCurrentSessionToken(res));
+          updateEmployee(tx, id, { passwordHash });
+          deleteEmployeeSessions(tx, id);
+        },
+        { behavior: "immediate" },
+      );
+      res.status(204).end();
+    },
+  );
+
   router.use("/employees", handleMalformedId);
 
   return router;
@@ -143,18 +176,18 @@ function checkKeepsRoleAndStatus(
   { role = admin.role, isActive = admin.isActive }: EmployeeChanges,
 ): void {
   if (role !== admin.role || isActive !== admin.isActive) {
-    throw new HttpError(
-      409,
-      "CANNOT_MODIFY_SELF",
-      "You cannot change your own role or status",
-    );
+    throw cannotModifySelf("You cannot change your own role or status");
   }
+}
+
+function cannotModifySelf(message: string): HttpError {
+  return new HttpError(409, "CANNOT_MODIFY_SELF", message);
 }
 
 function updateEmployee(
   tx: Pick<Database, "update">,
   id: number,
-  changes: EmployeeChanges,
+  changes: EmployeeChanges | { passwordHash: string },
 ): Employee {
   let employee: Employee | undefined;
   try {

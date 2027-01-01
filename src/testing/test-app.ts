@@ -95,3 +95,25 @@ export function updateEmployee(
     .set("Cookie", cookie)
     .send(body);
 }
+
+/** Resets a password through the API. `cookie` is the session of an admin. */
+export function resetPassword(
+  app: Express,
+  cookie: string,
+  id: number | string,
+  body: object,
+): request.Test {
+  return request(app)
+    .put(`/employees/${id}/password`)
+    .set("Cookie", cookie)
+    .send(body);
+}
+
+/** An application with an admin and a staff employee, both logged in. */
+export async function createTestShop() {
+  const { app, db } = await createTestAppWithAdmin();
+  const adminCookie = await logIn(app);
+  await createEmployee(app, adminCookie);
+  const staffCookie = await logIn(app, { email: staffInput.email });
+  return { app, db, adminCookie, staffCookie };
+}

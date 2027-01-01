@@ -55,8 +55,9 @@ export function createAuthRouter({
       `${getAddressKey(req)} ${email}`,
       async () => {
         const employee = await verifyCredentials(email, password);
-        const token = createSession(db, employee.id, readSessionCookie(req));
-        // They were deactivated while the password was being verified.
+        const token = createSession(db, employee, readSessionCookie(req));
+        // They were deactivated, or their password was changed, while the
+        // password was being verified.
         if (token === undefined) throw invalidCredentials();
         return { employee, token };
       },

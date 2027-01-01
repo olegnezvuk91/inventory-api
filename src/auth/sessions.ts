@@ -7,15 +7,19 @@ import { employeeColumns, type Employee } from "../employees/employee.ts";
 const TOKEN_BYTES = 32;
 export const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** The employee and the stored hash that their password was verified against. */
+type Credentials = Pick<typeof employees.$inferSelect, "id" | "passwordHash">;
+
 /**
  * Creates a session and returns its token, which is not stored anywhere. In the
  * same transaction it deletes the session that the client had before, whoever
  * it belongs to, and all expired sessions. If the employee is not active
- * anymore, it changes nothing and returns `undefined`.
+ * anymore, or `passwordHash` is not their current one, it changes nothing and
+ * returns `undefined`.
  */
 export function createSession(
   db: Database,
-  employeeId: number,
+  { id: employeeId, passwordHash }: Credentials,
   previousToken: string | undefined,
 ): string | undefined {
   const token = randomBytes(TOKEN_BYTES).toString("base64url");
@@ -25,11 +29,16 @@ export function createSession(
   return db.transaction(
     (tx) => {
       const employee = tx
-        .select({ isActive: employees.isActive })
+        .select({
+          isActive: employees.isActive,
+          passwordHash: employees.passwordHash,
+        })
         .from(employees)
         .where(eq(employees.id, employeeId))
         .get();
-      if (!employee?.isActive) return undefined;
+      if (!employee?.isActive || employee.passwordHash !== passwordHash) {
+        return undefined;
+      }
 
       tx.delete(sessions)
         .where(

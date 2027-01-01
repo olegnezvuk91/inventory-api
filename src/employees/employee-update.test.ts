@@ -4,8 +4,7 @@ import { expect, test } from "vitest";
 import { captureOutput } from "../testing/capture-output.ts";
 import {
   adminInput,
-  createEmployee,
-  createTestAppWithAdmin,
+  createTestShop,
   getMe,
   logIn,
   staffInput,
@@ -14,15 +13,6 @@ import {
 
 const ADMIN_ID = 1;
 const STAFF_ID = 2;
-
-/** An application with an admin and a staff employee, both logged in. */
-async function createTestShop() {
-  const { app, db } = await createTestAppWithAdmin();
-  const adminCookie = await logIn(app);
-  await createEmployee(app, adminCookie);
-  const staffCookie = await logIn(app, { email: staffInput.email });
-  return { app, db, adminCookie, staffCookie };
-}
 
 async function listEmployees(app: Express, cookie: string): Promise<unknown> {
   const response = await request(app).get("/employees").set("Cookie", cookie);
