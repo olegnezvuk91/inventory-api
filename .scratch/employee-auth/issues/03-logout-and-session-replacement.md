@@ -1,6 +1,6 @@
 # 03: Log out and replace a session
 
-Status: ready-for-agent
+Status: done
 
 Blocked by: 02
 
@@ -14,15 +14,15 @@ An employee logs out, and that session stops working at once. Other devices stay
 
 ## Acceptance criteria
 
-- [ ] `POST /auth/logout` deletes the current session, clears the cookie with matching attributes and returns `204`.
-- [ ] The old token returns `401 UNAUTHENTICATED` after logout, also if the client sends it again.
-- [ ] Logout without a valid session returns `401 UNAUTHENTICATED`.
-- [ ] An employee can be logged in on several clients at once. Logout on one does not affect the others.
-- [ ] A successful login with an existing session cookie creates a new session and deletes the previous one in one transaction. This also applies if the previous session belongs to another employee.
-- [ ] A failed login leaves the current session valid.
-- [ ] A successful login deletes all expired sessions and no other valid sessions.
-- [ ] The README describes the endpoint.
-- [ ] Tests, lint, typecheck and the format check pass, and the code review is done.
+- [x] `POST /auth/logout` deletes the current session, clears the cookie with matching attributes and returns `204`.
+- [x] The old token returns `401 UNAUTHENTICATED` after logout, also if the client sends it again.
+- [x] Logout without a valid session returns `401 UNAUTHENTICATED`.
+- [x] An employee can be logged in on several clients at once. Logout on one does not affect the others.
+- [x] A successful login with an existing session cookie creates a new session and deletes the previous one in one transaction. This also applies if the previous session belongs to another employee.
+- [x] A failed login leaves the current session valid.
+- [x] A successful login deletes all expired sessions and no other valid sessions.
+- [x] The README describes the endpoint.
+- [x] Tests, lint, typecheck and the format check pass, and the code review is done.
 
 ## Testing
 
