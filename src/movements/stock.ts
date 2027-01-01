@@ -2,6 +2,12 @@ import { eq, sql } from "drizzle-orm";
 import type { Database } from "../db/database.ts";
 import { movements } from "../db/schema.ts";
 
+/**
+ * The maximum stock of one product. Up to it, the stock is exact as an integer
+ * and as the number with 3 decimal places that the API shows.
+ */
+export const MAX_STOCK_THOUSANDTHS = 10 ** 15;
+
 // The stock is not stored, see ADR-0003. SQLite sums the integers exactly.
 const sumThousandths = sql<number>`coalesce(sum(
   case ${movements.type}

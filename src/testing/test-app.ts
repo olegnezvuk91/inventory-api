@@ -161,6 +161,16 @@ export function getProduct(
   return request(app).get(`/products/${id}`).set("Cookie", cookie);
 }
 
+/** The stock of one product, as the API shows it. */
+export async function getStock(
+  app: Express,
+  cookie: string,
+  productId = 1,
+): Promise<number> {
+  const response = await getProduct(app, cookie, productId);
+  return (response.body as { stock: number }).stock;
+}
+
 /** Views the movements of one product. `query` starts with "?" if it is set. */
 export function getMovements(
   app: Express,

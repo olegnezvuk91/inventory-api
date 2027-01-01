@@ -14,7 +14,7 @@ import { handleMalformedId, parseId } from "../http/path-id.ts";
 import { parseHistoryPage } from "./history-page.ts";
 import { noteSchema, quantitySchema } from "./movement-rules.ts";
 import { fromThousandths, isWholeQuantity } from "./quantity.ts";
-import { getStockThousandths } from "./stock.ts";
+import { getStockThousandths, MAX_STOCK_THOUSANDTHS } from "./stock.ts";
 
 type Movement = typeof movements.$inferSelect;
 type Unit = (typeof products.$inferSelect)["unit"];
@@ -90,12 +90,11 @@ function recordMovement(
         // The unit can change until the first movement of the product.
         const { unit } = requireProduct(tx, productId);
         checkFitsUnit(quantityThousandths, unit);
+        const stockThousandths = getStockThousandths(tx, productId);
         if (type === "write_off") {
-          checkStockCovers(
-            quantityThousandths,
-            getStockThousandths(tx, productId),
-            unit,
-          );
+          checkStockCovers(quantityThousandths, stockThousandths, unit);
+        } else {
+          checkMaximumStock(quantityThousandths, stockThousandths, unit);
         }
         const movement = tx
           .insert(movements)
@@ -136,6 +135,20 @@ function checkStockCovers(
       409,
       "INSUFFICIENT_STOCK",
       `The write-off is larger than the stock: ${fromThousandths(stockThousandths)} ${unit}`,
+    );
+  }
+}
+
+function checkMaximumStock(
+  quantityThousandths: number,
+  stockThousandths: number,
+  unit: Unit,
+): void {
+  if (stockThousandths + quantityThousandths > MAX_STOCK_THOUSANDTHS) {
+    throw new HttpError(
+      409,
+      "STOCK_LIMIT_EXCEEDED",
+      `The stock of a product can be at most ${fromThousandths(MAX_STOCK_THOUSANDTHS)} ${unit}`,
     );
   }
 }

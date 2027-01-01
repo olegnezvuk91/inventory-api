@@ -230,6 +230,8 @@ Every employee can record a receipt when a product enters the warehouse, and a w
 
 The stock is never negative. A write-off that is larger than the stock returns `409` with `INSUFFICIENT_STOCK` and records nothing. The message contains the current stock and the unit.
 
+The stock of one product is at most 1,000,000,000,000 units. A receipt that would take it above this maximum returns `409` with `STOCK_LIMIT_EXCEEDED` and records nothing.
+
 To correct a mistake, record an opposite movement with a note: a write-off for a wrong receipt, a receipt for a wrong write-off. Both stay in the history. A wrong receipt cannot be fully corrected if part of it has already been written off.
 
 Repeating a request can record the same movement twice. If the response was lost, check the history of the product before you send the request again: the newest movements show whether yours is there, with its quantity, note, time and employee. Correct a duplicate like any other mistake.
@@ -287,6 +289,7 @@ Errors have the format `{"error":{"code":"...","message":"..."}}`:
 | `409`  | `EMAIL_TAKEN`              | Another employee already has the email                                     |
 | `409`  | `SKU_TAKEN`                | Another product already has the SKU                                        |
 | `409`  | `INSUFFICIENT_STOCK`       | A write-off is larger than the stock                                       |
+| `409`  | `STOCK_LIMIT_EXCEEDED`     | A receipt would take the stock above the maximum                           |
 | `409`  | `CANNOT_MODIFY_SELF`       | Admins cannot change their own role or status, or reset their own password |
 | `413`  | `PAYLOAD_TOO_LARGE`        | The body is too large                                                      |
 | `415`  | `UNSUPPORTED_MEDIA_TYPE`   | The body is not `application/json`                                         |

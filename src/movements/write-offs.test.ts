@@ -6,7 +6,7 @@ import {
   createProduct,
   createTestShop,
   getMovements,
-  getProduct,
+  getStock,
   recordReceipt,
   recordWriteOff,
 } from "../testing/test-app.ts";
@@ -29,11 +29,6 @@ async function createShopWithStock() {
   await recordReceipt(app, adminCookie, 1, { quantity: 0.1 });
   await recordReceipt(app, adminCookie, 1, { quantity: 0.2 });
   return shop;
-}
-
-async function getStock(app: Express, cookie: string, productId = 1) {
-  const response = await getProduct(app, cookie, productId);
-  return (response.body as { stock: number }).stock;
 }
 
 async function countMovements(app: Express, cookie: string, productId = 1) {
