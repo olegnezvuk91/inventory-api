@@ -1,12 +1,15 @@
 export interface Config {
   port: number;
   databasePath: string;
+  /** Whether the session cookie is sent only over HTTPS. */
+  cookieSecure: boolean;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
   return {
     port: parsePort(env.PORT ?? "3000"),
     databasePath: parseDatabasePath(env.DATABASE_PATH ?? "./data/inventory.db"),
+    cookieSecure: parseCookieSecure(env.COOKIE_SECURE ?? "true"),
   };
 }
 
@@ -25,4 +28,13 @@ function parseDatabasePath(value: string): string {
     throw new Error("DATABASE_PATH must not be empty");
   }
   return value;
+}
+
+function parseCookieSecure(value: string): boolean {
+  if (value !== "true" && value !== "false") {
+    throw new Error(
+      `COOKIE_SECURE must be "true" or "false", received "${value}"`,
+    );
+  }
+  return value === "true";
 }

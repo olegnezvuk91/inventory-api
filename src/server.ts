@@ -1,11 +1,13 @@
 import { createApp } from "./app.ts";
+import { passwordHasher } from "./auth/password-hasher.ts";
 import { loadConfig } from "./config.ts";
 import { closeDatabase, openDatabase } from "./db/database.ts";
 
 const config = loadConfig(process.env);
 const db = openDatabase(config.databasePath);
 
-const server = createApp({ db }).listen(config.port, (error) => {
+const app = createApp({ db, config, passwordHasher });
+const server = app.listen(config.port, (error) => {
   if (error) {
     console.error("Server failed to start:", error);
     closeDatabase(db);

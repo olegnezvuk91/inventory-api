@@ -1,18 +1,19 @@
 import express from "express";
 import request from "supertest";
 import { afterEach, expect, test, vi } from "vitest";
-import { createApp } from "../app.ts";
-import { useTestDatabase } from "../testing/test-database.ts";
+import { createTestAppWithAdmin, logIn } from "../testing/test-app.ts";
 import { errorHandler } from "./errors.ts";
-
-const db = useTestDatabase();
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-test("an unknown path responds with a JSON 404", async () => {
-  const response = await request(createApp({ db })).get("/unknown");
+test("an unknown path with a session responds with a JSON 404", async () => {
+  const { app } = await createTestAppWithAdmin();
+
+  const response = await request(app)
+    .get("/unknown")
+    .set("Cookie", await logIn(app));
 
   expect(response.status).toBe(404);
   expect(response.body).toEqual({

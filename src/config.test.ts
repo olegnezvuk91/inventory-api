@@ -5,15 +5,21 @@ test("uses the defaults when no variables are set", () => {
   expect(loadConfig({})).toEqual({
     port: 3000,
     databasePath: "./data/inventory.db",
+    cookieSecure: true,
   });
 });
 
-test("reads the port and the database path from the environment", () => {
-  const env = { PORT: "8080", DATABASE_PATH: "/var/lib/shop.db" };
+test("reads every setting from the environment", () => {
+  const env = {
+    PORT: "8080",
+    DATABASE_PATH: "/var/lib/shop.db",
+    COOKIE_SECURE: "false",
+  };
 
   expect(loadConfig(env)).toEqual({
     port: 8080,
     databasePath: "/var/lib/shop.db",
+    cookieSecure: false,
   });
 });
 
@@ -35,3 +41,16 @@ test.each(["", "   "])("rejects the empty DATABASE_PATH %j", (path) => {
     "DATABASE_PATH must not be empty",
   );
 });
+
+test("accepts COOKIE_SECURE true", () => {
+  expect(loadConfig({ COOKIE_SECURE: "true" }).cookieSecure).toBe(true);
+});
+
+test.each(["", "TRUE", "0", "no", " false"])(
+  "rejects the invalid COOKIE_SECURE %j",
+  (value) => {
+    expect(() => loadConfig({ COOKIE_SECURE: value })).toThrow(
+      'COOKIE_SECURE must be "true" or "false"',
+    );
+  },
+);

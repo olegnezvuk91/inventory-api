@@ -1,18 +1,28 @@
 import express, { type Express } from "express";
+import { createAuthRouter } from "./auth/auth.routes.ts";
+import type { PasswordHasher } from "./auth/password-hasher.ts";
+import { requireSession } from "./auth/require-session.ts";
+import type { Config } from "./config.ts";
 import type { Database } from "./db/database.ts";
 import { healthRouter } from "./health/health.routes.ts";
 import { errorHandler, notFoundHandler } from "./http/errors.ts";
 
 export interface AppDependencies {
   db: Database;
+  config: Pick<Config, "cookieSecure">;
+  passwordHasher: PasswordHasher;
 }
 
-// The skeleton has no endpoint that uses the database yet. Feature routers will
-// receive `db` from here instead of importing a global connection.
-export function createApp(_dependencies: AppDependencies): Express {
+// Everything else requires a session, also HEAD and OPTIONS on these paths.
+const PUBLIC_ENDPOINTS = new Set(["GET /health", "POST /auth/login"]);
+
+export function createApp(dependencies: AppDependencies): Express {
   const app = express();
 
+  // Must stay before every router, so that new routes are protected.
+  app.use(requireSession(dependencies.db, PUBLIC_ENDPOINTS));
   app.use(healthRouter);
+  app.use(createAuthRouter(dependencies));
   app.use(notFoundHandler);
   app.use(errorHandler);
 

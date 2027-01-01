@@ -1,6 +1,6 @@
 # Inventory API
 
-Inventory API for a small shop. It currently has a health check and a command that creates the first admin. There are no business endpoints yet.
+Inventory API for a small shop. It currently has a health check, login for employees and a command that creates the first admin. There are no inventory endpoints yet.
 
 Stack: Node.js, TypeScript, Express 5, Drizzle ORM and SQLite.
 
@@ -19,10 +19,13 @@ npm ci
 
 The defaults work without any configuration. To override them, copy `.env.example` to `.env` and edit it.
 
-| Variable        | Default               | Description                      |
-| --------------- | --------------------- | -------------------------------- |
-| `PORT`          | `3000`                | Port that the server listens on  |
-| `DATABASE_PATH` | `./data/inventory.db` | Path to the SQLite database file |
+| Variable        | Default               | Description                                                                                      |
+| --------------- | --------------------- | ------------------------------------------------------------------------------------------------ |
+| `PORT`          | `3000`                | Port that the server listens on                                                                  |
+| `DATABASE_PATH` | `./data/inventory.db` | Path to the SQLite database file                                                                 |
+| `COOKIE_SECURE` | `true`                | `true` or `false`. Whether the session cookie is `Secure`. Use `false` only for local HTTP work. |
+
+An invalid value stops the server with an error.
 
 ## Run the server
 
@@ -62,6 +65,54 @@ The command asks for a name, an email and a password. It needs an interactive te
 If the data is invalid or the email is taken, the command creates nothing, prints the reason and exits with a non-zero code.
 
 You can run the command again at any time to create another admin, for example if the only admin loses access.
+
+## Log in and use the API
+
+Every endpoint requires a session, except `GET /health` and `POST /auth/login`. An unknown path returns `401` without a session and `404` with one.
+
+| Method and path    | Access        | Input               | Success                             |
+| ------------------ | ------------- | ------------------- | ----------------------------------- |
+| `GET /health`      | public        | none                | `200`, `{"status":"ok"}`            |
+| `POST /auth/login` | public        | `email`, `password` | `200`, the employee, session cookie |
+| `GET /auth/me`     | authenticated | none                | `200`, the logged-in employee       |
+
+`POST /auth/login` needs a JSON body and `Content-Type: application/json`. The letter case of the email does not matter. The session ends 7 days after login, and use does not extend it. Its token is only in the `HttpOnly` cookie `session`, never in the response body.
+
+To try it over local HTTP, start the server with `COOKIE_SECURE=false`. Otherwise the client does not send the cookie back. Write the body to a file first, so that the password does not get into the shell history:
+
+```sh
+# login.json: {"email":"olena@shop.example","password":"..."}
+curl -i -c cookies.txt -H "Content-Type: application/json" -d @login.json http://localhost:3000/auth/login
+curl -i -b cookies.txt http://localhost:3000/auth/me
+```
+
+Delete `login.json` and `cookies.txt` afterwards. Both contain secrets.
+
+An employee in a response looks like this:
+
+```json
+{
+  "id": 1,
+  "name": "Olena Koval",
+  "email": "olena@shop.example",
+  "role": "admin",
+  "isActive": true,
+  "createdAt": "2026-03-02T09:00:00.000Z"
+}
+```
+
+Errors have the format `{"error":{"code":"...","message":"..."}}`:
+
+| Status | Code                     | When                                                 |
+| ------ | ------------------------ | ---------------------------------------------------- |
+| `400`  | `INVALID_JSON`           | The body is malformed JSON                           |
+| `400`  | `VALIDATION_ERROR`       | The input is invalid. The message names the fields   |
+| `401`  | `UNAUTHENTICATED`        | The session is missing, unknown or expired           |
+| `401`  | `INVALID_CREDENTIALS`    | Login failed. The reason is not given                |
+| `404`  | `NOT_FOUND`              | The path does not exist                              |
+| `413`  | `PAYLOAD_TOO_LARGE`      | The body is too large                                |
+| `415`  | `UNSUPPORTED_MEDIA_TYPE` | The body is not `application/json`                   |
+| `500`  | `INTERNAL_SERVER_ERROR`  | An unexpected error. The details are only in the log |
 
 ## Run the tests
 

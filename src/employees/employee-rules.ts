@@ -18,6 +18,14 @@ export const newPasswordSchema = z
   // different passwords would match the same hash.
   .refine((value) => value.isWellFormed(), "must be valid Unicode text");
 
+/**
+ * The rules for a password that is compared with a stored one. A password that
+ * is too short for a new one is not an input error, it is just wrong.
+ */
+export const submittedPasswordSchema = z
+  .string("must be a string")
+  .refine(hasLength(1, 128), "must have 1 to 128 characters");
+
 // Counts Unicode code points. `length` counts UTF-16 code units, so it would
 // count some characters, such as emoji, twice.
 function hasLength(min: number, max: number): (value: string) => boolean {
