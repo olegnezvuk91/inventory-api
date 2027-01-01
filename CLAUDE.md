@@ -1,5 +1,11 @@
 # CLAUDE.md
 
+## Language
+
+- Communicate with the user in Ukrainian.
+- Write all reports, explanations, questions, and code review summaries in Ukrainian.
+- Write source code, code comments, documentation, specifications, tickets, and commit messages in English.
+
 ## Agent skills
 
 ### Issue tracker
