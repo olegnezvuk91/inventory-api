@@ -1,6 +1,6 @@
 # 06: Change products
 
-Status: ready-for-agent
+Status: done
 
 **Spec:** [Inventory](../spec.md)
 
@@ -16,30 +16,30 @@ An admin can change the name and the SKU of a product at any time, and its unit 
 
 ### Change a product
 
-- [ ] `PATCH /products/:id` by an admin with any of `name`, `sku` and `unit` returns `200` with the changed product and its current stock. Fields that are not in the body do not change.
-- [ ] The rules for each field are the same as for a new product. The name and the SKU can be changed after movements too.
-- [ ] A SKU of another product, also in another letter case, returns `409` with `SKU_TAKEN`. Repeating the product's own SKU is accepted.
-- [ ] The unit can be changed while the product has no movements. After the first movement, another unit returns `409` with `UNIT_LOCKED`, also when the stock is 0. Repeating the current unit is accepted.
-- [ ] An empty body object and an unknown field, including `stock`, return `400`.
-- [ ] A request with a valid name and a locked unit or a taken SKU changes nothing.
-- [ ] A request with a locked unit and a taken SKU returns `UNIT_LOCKED`.
-- [ ] An unknown product returns `404`, and an invalid `id` returns `400` for an admin.
+- [x] `PATCH /products/:id` by an admin with any of `name`, `sku` and `unit` returns `200` with the changed product and its current stock. Fields that are not in the body do not change.
+- [x] The rules for each field are the same as for a new product. The name and the SKU can be changed after movements too.
+- [x] A SKU of another product, also in another letter case, returns `409` with `SKU_TAKEN`. Repeating the product's own SKU is accepted.
+- [x] The unit can be changed while the product has no movements. After the first movement, another unit returns `409` with `UNIT_LOCKED`, also when the stock is 0. Repeating the current unit is accepted.
+- [x] An empty body object and an unknown field, including `stock`, return `400`.
+- [x] A request with a valid name and a locked unit or a taken SKU changes nothing.
+- [x] A request with a locked unit and a taken SKU returns `UNIT_LOCKED`.
+- [x] An unknown product returns `404`, and an invalid `id` returns `400` for an admin.
 
 ### Access
 
-- [ ] Without a session, the endpoint returns `401`.
-- [ ] Staff get `403`, also with an invalid body or `id`. `PATCH /products/%zz` returns `403` for staff and `400` for an admin.
+- [x] Without a session, the endpoint returns `401`.
+- [x] Staff get `403`, also with an invalid body or `id`. `PATCH /products/%zz` returns `403` for staff and `400` for an admin.
 
 ### Simultaneous requests
 
-- [ ] The first movement is recorded while a change of the unit arrives: the change returns `UNIT_LOCKED`.
-- [ ] The unit changes from `kg` to `pcs` while a first receipt of `1.5` arrives: the receipt returns `400`, and nothing is recorded.
-- [ ] If the admin loses the role while the body arrives, the request returns `403`. If they log out or are deactivated, it returns `401`. Nothing changes.
-- [ ] Code review confirms that one `immediate` transaction reads the session and the role again, checks the unit and writes.
+- [x] The first movement is recorded while a change of the unit arrives: the change returns `UNIT_LOCKED`.
+- [x] The unit changes from `kg` to `pcs` while a first receipt of `1.5` arrives: the receipt returns `400`, and nothing is recorded.
+- [x] If the admin loses the role while the body arrives, the request returns `403`. If they log out or are deactivated, it returns `401`. Nothing changes.
+- [x] Code review confirms that one `immediate` transaction reads the session and the role again, checks the unit and writes.
 
 ### Documentation
 
-- [ ] The README describes the endpoint, the rule for the unit and `UNIT_LOCKED`.
+- [x] The README describes the endpoint, the rule for the unit and `UNIT_LOCKED`.
 
 ## Manual API checks
 
