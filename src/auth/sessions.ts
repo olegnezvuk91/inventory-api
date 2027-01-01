@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, lte, or } from "drizzle-orm";
 import type { Database } from "../db/database.ts";
 import { employees, sessions } from "../db/schema.ts";
 import { employeeColumns, type Employee } from "../employees/employee.ts";
@@ -7,16 +7,37 @@ import { employeeColumns, type Employee } from "../employees/employee.ts";
 const TOKEN_BYTES = 32;
 export const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** Creates a session and returns its token, which is not stored anywhere. */
-export function createSession(db: Database, employeeId: number): string {
+/**
+ * Creates a session and returns its token, which is not stored anywhere. In the
+ * same transaction it deletes the session that the client had before, whoever
+ * it belongs to, and all expired sessions.
+ */
+export function createSession(
+  db: Database,
+  employeeId: number,
+  previousToken: string | undefined,
+): string {
   const token = randomBytes(TOKEN_BYTES).toString("base64url");
-  db.insert(sessions)
-    .values({
-      tokenHash: hashToken(token),
-      employeeId,
-      expiresAt: new Date(Date.now() + SESSION_DURATION_MS),
-    })
-    .run();
+  const now = Date.now();
+  db.transaction((tx) => {
+    tx.delete(sessions)
+      .where(
+        or(
+          lte(sessions.expiresAt, new Date(now)),
+          previousToken === undefined
+            ? undefined
+            : eq(sessions.tokenHash, hashToken(previousToken)),
+        ),
+      )
+      .run();
+    tx.insert(sessions)
+      .values({
+        tokenHash: hashToken(token),
+        employeeId,
+        expiresAt: new Date(now + SESSION_DURATION_MS),
+      })
+      .run();
+  });
   return token;
 }
 
@@ -37,6 +58,12 @@ export function findSessionEmployee(
       ),
     )
     .get();
+}
+
+export function deleteSession(db: Database, token: string): void {
+  db.delete(sessions)
+    .where(eq(sessions.tokenHash, hashToken(token)))
+    .run();
 }
 
 function hashToken(token: string): string {

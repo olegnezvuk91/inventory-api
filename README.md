@@ -70,20 +70,24 @@ You can run the command again at any time to create another admin, for example i
 
 Every endpoint requires a session, except `GET /health` and `POST /auth/login`. An unknown path returns `401` without a session and `404` with one.
 
-| Method and path    | Access        | Input               | Success                             |
-| ------------------ | ------------- | ------------------- | ----------------------------------- |
-| `GET /health`      | public        | none                | `200`, `{"status":"ok"}`            |
-| `POST /auth/login` | public        | `email`, `password` | `200`, the employee, session cookie |
-| `GET /auth/me`     | authenticated | none                | `200`, the logged-in employee       |
+| Method and path     | Access        | Input               | Success                              |
+| ------------------- | ------------- | ------------------- | ------------------------------------ |
+| `GET /health`       | public        | none                | `200`, `{"status":"ok"}`             |
+| `POST /auth/login`  | public        | `email`, `password` | `200`, the employee, session cookie  |
+| `GET /auth/me`      | authenticated | none                | `200`, the logged-in employee        |
+| `POST /auth/logout` | authenticated | none                | `204`, the session cookie is cleared |
 
 `POST /auth/login` needs a JSON body and `Content-Type: application/json`. The letter case of the email does not matter. The session ends 7 days after login, and use does not extend it. Its token is only in the `HttpOnly` cookie `session`, never in the response body.
+
+An employee can be logged in on several clients at once. `POST /auth/logout` ends only the current session, and its token stops working at once. A login from a client that already has a session replaces that session. A failed login does not change it.
 
 To try it over local HTTP, start the server with `COOKIE_SECURE=false`. Otherwise the client does not send the cookie back. Write the body to a file first, so that the password does not get into the shell history:
 
 ```sh
 # login.json: {"email":"olena@shop.example","password":"..."}
-curl -i -c cookies.txt -H "Content-Type: application/json" -d @login.json http://localhost:3000/auth/login
+curl -i -b cookies.txt -c cookies.txt -H "Content-Type: application/json" -d @login.json http://localhost:3000/auth/login
 curl -i -b cookies.txt http://localhost:3000/auth/me
+curl -i -b cookies.txt -c cookies.txt -X POST http://localhost:3000/auth/logout
 ```
 
 Delete `login.json` and `cookies.txt` afterwards. Both contain secrets.
@@ -107,7 +111,7 @@ Errors have the format `{"error":{"code":"...","message":"..."}}`:
 | ------ | ------------------------ | ---------------------------------------------------- |
 | `400`  | `INVALID_JSON`           | The body is malformed JSON                           |
 | `400`  | `VALIDATION_ERROR`       | The input is invalid. The message names the fields   |
-| `401`  | `UNAUTHENTICATED`        | The session is missing, unknown or expired           |
+| `401`  | `UNAUTHENTICATED`        | The session is missing, unknown, expired or ended    |
 | `401`  | `INVALID_CREDENTIALS`    | Login failed. The reason is not given                |
 | `404`  | `NOT_FOUND`              | The path does not exist                              |
 | `413`  | `PAYLOAD_TOO_LARGE`      | The body is too large                                |

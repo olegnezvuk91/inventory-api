@@ -39,13 +39,25 @@ export async function createTestAppWithAdmin(
   return testApp;
 }
 
-/** Logs in as the admin and returns the value for the `Cookie` header. */
-export async function logIn(app: Express): Promise<string> {
-  const { email, password } = adminInput;
+/**
+ * Logs in as the admin, or as the employee with `email` and the same password.
+ * Returns the value for the `Cookie` header. `cookie` is the value that the
+ * client already has.
+ */
+export async function logIn(
+  app: Express,
+  { email = adminInput.email, cookie: currentCookie = "" } = {},
+): Promise<string> {
   const response = await request(app)
     .post("/auth/login")
-    .send({ email, password });
+    .set("Cookie", currentCookie)
+    .send({ email, password: adminInput.password });
   const [cookie = ""] = response.get("Set-Cookie") ?? [];
   // Cookie stores do not send a Secure cookie over HTTP, so pass it by hand.
   return cookie.split(";", 1)[0]!;
+}
+
+/** Requests the current employee with the value for the `Cookie` header. */
+export function getMe(app: Express, cookie: string): request.Test {
+  return request(app).get("/auth/me").set("Cookie", cookie);
 }

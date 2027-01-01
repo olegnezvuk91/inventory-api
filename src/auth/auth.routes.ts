@@ -10,9 +10,16 @@ import {
 import { toEmployeeResponse } from "../employees/employee.ts";
 import { HttpError } from "../http/errors.ts";
 import { jsonBody, validateBody } from "../http/json-body.ts";
-import { getCurrentEmployee } from "./require-session.ts";
-import { setSessionCookie } from "./session-cookie.ts";
-import { createSession } from "./sessions.ts";
+import {
+  getCurrentEmployee,
+  getCurrentSessionToken,
+} from "./require-session.ts";
+import {
+  clearSessionCookie,
+  readSessionCookie,
+  setSessionCookie,
+} from "./session-cookie.ts";
+import { createSession, deleteSession } from "./sessions.ts";
 
 const loginSchema = z.object(
   { email: emailSchema, password: submittedPasswordSchema },
@@ -45,9 +52,15 @@ export function createAuthRouter({
       );
     }
 
-    const token = createSession(db, employee.id);
+    const token = createSession(db, employee.id, readSessionCookie(req));
     setSessionCookie(res, token, config.cookieSecure);
     res.json(toEmployeeResponse(employee));
+  });
+
+  router.post("/auth/logout", (_req, res) => {
+    deleteSession(db, getCurrentSessionToken(res));
+    clearSessionCookie(res, config.cookieSecure);
+    res.status(204).end();
   });
 
   router.get("/auth/me", (_req, res) => {

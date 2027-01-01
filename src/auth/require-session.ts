@@ -22,11 +22,12 @@ export function requireSession(
     const token = readSessionCookie(req);
     const employee =
       token === undefined ? undefined : findSessionEmployee(db, token);
-    if (!employee) {
+    if (token === undefined || !employee) {
       throw new HttpError(401, "UNAUTHENTICATED", "Authentication is required");
     }
 
     res.locals.employee = employee;
+    res.locals.sessionToken = token;
     next();
   };
 }
@@ -34,4 +35,9 @@ export function requireSession(
 /** The logged-in employee. Use it only behind `requireSession`. */
 export function getCurrentEmployee(res: Response): Employee {
   return res.locals.employee as Employee;
+}
+
+/** The token of the current session. Use it only behind `requireSession`. */
+export function getCurrentSessionToken(res: Response): string {
+  return res.locals.sessionToken as string;
 }
