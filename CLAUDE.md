@@ -18,6 +18,15 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents
 
 These rules override any skill that says otherwise, including the commit step in `implement` and the parallel tickets in `implement-spec`.
 
+### Exception: initial project skeleton
+
+This exception applies only to the initial project skeleton. All later business features follow the general ticket rules below.
+
+- Specification and ticket files are not required. Do not create files in `.scratch/` for the skeleton.
+- Implementation follows the requirements agreed upon during the current grilling session.
+- Automated checks, code review, and manual approval are still required: follow the "Implement" steps below, except for the parts that refer to a ticket file.
+- After manual approval ("Рев'ю пройдено"), commit and push all skeleton changes using Conventional Commits without a ticket number, for example `feat: add project skeleton`. There is no ticket status to update.
+
 ### Implement
 
 1. Implement only one ticket at a time.
