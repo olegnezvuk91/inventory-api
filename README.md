@@ -1,6 +1,6 @@
 # Inventory API
 
-Inventory API for a small shop. The project is currently a skeleton: it has a database connection, tests and a health check, but no business features yet.
+Inventory API for a small shop. It currently has a health check and a command that creates the first admin. There are no business endpoints yet.
 
 Stack: Node.js, TypeScript, Express 5, Drizzle ORM and SQLite.
 
@@ -43,6 +43,25 @@ curl -i http://localhost:3000/health
 The response has the status `200` and the body `{"status":"ok"}`.
 
 Press `Ctrl+C` to stop the server.
+
+## Create the first admin
+
+There is no public registration. Someone with access to the server creates the first admin with a command. Apply the migrations first:
+
+```sh
+npm run db:migrate
+npm run employee:create-admin
+```
+
+The command asks for a name, an email and a password. It needs an interactive terminal: the password is not shown while you type it, and it cannot be passed as an argument.
+
+- The name has 1 to 100 characters. Spaces around it are removed.
+- The email is stored in lower case and must not belong to another employee.
+- The password has 15 to 128 characters of any kind. It is used exactly as typed, including spaces.
+
+If the data is invalid or the email is taken, the command creates nothing, prints the reason and exits with a non-zero code.
+
+You can run the command again at any time to create another admin, for example if the only admin loses access.
 
 ## Run the tests
 

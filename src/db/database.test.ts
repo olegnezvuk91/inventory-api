@@ -54,7 +54,7 @@ describe("file database", () => {
     expect(open().get(sql`PRAGMA foreign_keys`)).toEqual({ foreign_keys: 1 });
   });
 
-  test("accepts migrations when none exist yet", () => {
+  test("applies the migrations without an error", () => {
     const fileDb = open();
 
     expect(() => {

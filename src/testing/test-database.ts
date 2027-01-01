@@ -1,4 +1,4 @@
-import { afterAll } from "vitest";
+import { afterAll, onTestFinished } from "vitest";
 import { closeDatabase, openDatabase, type Database } from "../db/database.ts";
 import { applyMigrations } from "../db/migrations.ts";
 
@@ -9,6 +9,19 @@ import { applyMigrations } from "../db/migrations.ts";
 export function useTestDatabase(): Database {
   const db = openDatabase(":memory:");
   afterAll(() => {
+    closeDatabase(db);
+  });
+  applyMigrations(db);
+  return db;
+}
+
+/**
+ * Opens a migrated in-memory database for the calling test only and closes it
+ * when that test finishes. Call it inside a test or a `beforeEach` hook.
+ */
+export function createTestDatabase(): Database {
+  const db = openDatabase(":memory:");
+  onTestFinished(() => {
     closeDatabase(db);
   });
   applyMigrations(db);
