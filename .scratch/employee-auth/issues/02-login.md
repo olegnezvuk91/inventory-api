@@ -1,6 +1,6 @@
 # 02: Log in and protect the API by default
 
-Status: ready-for-agent
+Status: done
 
 Blocked by: 01
 
@@ -20,33 +20,33 @@ Not in this ticket: session replacement and deletion of expired sessions (03), t
 
 ### Login and session
 
-- [ ] `POST /auth/login` returns `200`, the employee and the session cookie. The letter case of the email does not matter.
-- [ ] The employee in a response has exactly the fields from the spec, built from an explicit list. `createdAt` is ISO 8601 in UTC.
-- [ ] `GET /auth/me` returns the current employee. The role and status are read from the database on each request.
-- [ ] The cookie is `HttpOnly`, `SameSite=Strict`, `Path=/`, has no `Domain`, and has a `Max-Age` of 7 days. It is `Secure` unless `COOKIE_SECURE` is `false`.
-- [ ] The token has at least 32 cryptographically secure random bytes. The database stores only its SHA-256 hash.
-- [ ] The session works just before 7 days after login and returns `401 UNAUTHENTICATED` after that. Use does not extend it.
-- [ ] A missing, unknown or malformed session cookie returns `401 UNAUTHENTICATED`.
-- [ ] A wrong password and an unknown email give identical `401 INVALID_CREDENTIALS` responses, and Argon2id runs in both cases. Login also refuses a deactivated employee in the same way. Ticket 07 tests this, because nobody can be deactivated before it.
-- [ ] A password shorter than 15 code points is a normal failed login. An empty password or one longer than 128 code points returns `400 VALIDATION_ERROR`.
+- [x] `POST /auth/login` returns `200`, the employee and the session cookie. The letter case of the email does not matter.
+- [x] The employee in a response has exactly the fields from the spec, built from an explicit list. `createdAt` is ISO 8601 in UTC.
+- [x] `GET /auth/me` returns the current employee. The role and status are read from the database on each request.
+- [x] The cookie is `HttpOnly`, `SameSite=Strict`, `Path=/`, has no `Domain`, and has a `Max-Age` of 7 days. It is `Secure` unless `COOKIE_SECURE` is `false`.
+- [x] The token has at least 32 cryptographically secure random bytes. The database stores only its SHA-256 hash.
+- [x] The session works just before 7 days after login and returns `401 UNAUTHENTICATED` after that. Use does not extend it.
+- [x] A missing, unknown or malformed session cookie returns `401 UNAUTHENTICATED`.
+- [x] A wrong password and an unknown email give identical `401 INVALID_CREDENTIALS` responses, and Argon2id runs in both cases. Login also refuses a deactivated employee in the same way. Ticket 07 tests this, because nobody can be deactivated before it.
+- [x] A password shorter than 15 code points is a normal failed login. An empty password or one longer than 128 code points returns `400 VALIDATION_ERROR`.
 
 ### Protection by default
 
-- [ ] Without a session only `GET /health` and `POST /auth/login` work. `HEAD /health`, `OPTIONS /health` and `OPTIONS /auth/login` return `401`.
-- [ ] With a session, `HEAD /health` behaves like `GET /health` without a body.
-- [ ] An unknown path returns `401` without a session and `404 NOT_FOUND` with one.
-- [ ] A test proves that a newly added route is protected automatically.
+- [x] Without a session only `GET /health` and `POST /auth/login` work. `HEAD /health`, `OPTIONS /health` and `OPTIONS /auth/login` return `401`.
+- [x] With a session, `HEAD /health` behaves like `GET /health` without a body.
+- [x] An unknown path returns `401` without a session and `404 NOT_FOUND` with one.
+- [x] A test proves that a newly added route is protected automatically.
 
 ### Errors, secrets and configuration
 
-- [ ] Tests cover `INVALID_JSON`, `VALIDATION_ERROR`, `PAYLOAD_TOO_LARGE` and `UNSUPPORTED_MEDIA_TYPE` with the statuses from the spec.
-- [ ] `VALIDATION_ERROR` names the wrong fields and does not repeat the submitted values.
-- [ ] Unexpected errors still return `500 INTERNAL_SERVER_ERROR`.
-- [ ] Passwords, hashes and tokens are absent from JSON responses and logs. The token appears only in `Set-Cookie`. One test sends malformed JSON that contains a password.
-- [ ] An invalid `COOKIE_SECURE` stops the start with a clear error.
-- [ ] `cookie` 2.x is added as a direct dependency.
-- [ ] The README describes the endpoints. The README and `.env.example` describe `COOKIE_SECURE`.
-- [ ] Tests, lint, typecheck and the format check pass, and the code review is done.
+- [x] Tests cover `INVALID_JSON`, `VALIDATION_ERROR`, `PAYLOAD_TOO_LARGE` and `UNSUPPORTED_MEDIA_TYPE` with the statuses from the spec.
+- [x] `VALIDATION_ERROR` names the wrong fields and does not repeat the submitted values.
+- [x] Unexpected errors still return `500 INTERNAL_SERVER_ERROR`.
+- [x] Passwords, hashes and tokens are absent from JSON responses and logs. The token appears only in `Set-Cookie`. One test sends malformed JSON that contains a password.
+- [x] An invalid `COOKIE_SECURE` stops the start with a clear error.
+- [x] `cookie` 2.x is added as a direct dependency.
+- [x] The README describes the endpoints. The README and `.env.example` describe `COOKIE_SECURE`.
+- [x] Tests, lint, typecheck and the format check pass, and the code review is done.
 
 ## Testing
 
