@@ -10,7 +10,7 @@ import { errorHandler, notFoundHandler } from "./http/errors.ts";
 
 export interface AppDependencies {
   db: Database;
-  config: Pick<Config, "cookieSecure" | "allowedOrigin">;
+  config: Pick<Config, "cookieSecure" | "allowedOrigin" | "trustProxyHops">;
   passwordHasher: PasswordHasher;
 }
 
@@ -19,6 +19,8 @@ const PUBLIC_ENDPOINTS = new Set(["GET /health", "POST /auth/login"]);
 
 export function createApp(dependencies: AppDependencies): Express {
   const app = express();
+  // With 0, `req.ip` ignores X-Forwarded-For.
+  app.set("trust proxy", dependencies.config.trustProxyHops);
 
   // Must stay first, before the session and the body are checked.
   app.use(checkOrigin(dependencies.config.allowedOrigin));

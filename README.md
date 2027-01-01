@@ -19,12 +19,15 @@ npm ci
 
 The defaults work without any configuration. To override them, copy `.env.example` to `.env` and edit it.
 
-| Variable         | Default               | Description                                                                                                                                     |
-| ---------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PORT`           | `3000`                | Port that the server listens on                                                                                                                 |
-| `DATABASE_PATH`  | `./data/inventory.db` | Path to the SQLite database file                                                                                                                |
-| `COOKIE_SECURE`  | `true`                | `true` or `false`. Whether the session cookie is `Secure`. Use `false` only for local HTTP work.                                                |
-| `ALLOWED_ORIGIN` | not set               | The one exact origin of the browser client, for example `https://shop.example`. Lower case, without a path, a trailing slash or a default port. |
+| Variable           | Default               | Description                                                                                                                                     |
+| ------------------ | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`             | `3000`                | Port that the server listens on                                                                                                                 |
+| `DATABASE_PATH`    | `./data/inventory.db` | Path to the SQLite database file                                                                                                                |
+| `COOKIE_SECURE`    | `true`                | `true` or `false`. Whether the session cookie is `Secure`. Use `false` only for local HTTP work.                                                |
+| `ALLOWED_ORIGIN`   | not set               | The one exact origin of the browser client, for example `https://shop.example`. Lower case, without a path, a trailing slash or a default port. |
+| `TRUST_PROXY_HOPS` | `0`                   | How many own proxies are in front of the server, a non-negative integer. `0` ignores `X-Forwarded-For`.                                         |
+
+The login limits need the real address of the client. Without a proxy, keep `TRUST_PROXY_HOPS` at `0`. Behind a proxy, set it to the exact number of proxies that add an address to `X-Forwarded-For`. If the number is too low, all clients share the address of the proxy and its limits. If it is too high, a client can fake its address and avoid the limits.
 
 An invalid value stops the server with an error.
 
@@ -84,6 +87,20 @@ An employee can be logged in on several clients at once. `POST /auth/logout` end
 
 Every request with a method other than `GET`, `HEAD` or `OPTIONS` passes an `Origin` check before anything else, including login and logout. A request with an `Origin` header is accepted only if it is exactly `ALLOWED_ORIGIN`. Another scheme, port or subdomain and `null` are rejected. If `ALLOWED_ORIGIN` is not set, every `Origin` is rejected. Clients that do not send the header, such as curl and Postman, are accepted. The API sends no CORS headers, so a browser client must be served from the same origin as the API.
 
+Login has two limits. Over a limit, it returns `429`:
+
+- 10 failed logins in 15 minutes for one IP address and email. After that, the correct password is rejected too. Only `INVALID_CREDENTIALS` counts as a failed login. Logins that are still being checked count until their result is known, so parallel requests cannot bypass the limit.
+- 100 login requests in 15 minutes for one IP address. Successful logins and requests with an invalid body also count. Requests that the `Origin` check rejects do not.
+
+Both limits use fixed windows, not sliding ones. A window starts with the first login request that the limit checks and ends 15 minutes later. Then the full number of attempts is available again. So more attempts than the limit can fall into a short time around the end of a window: for example, 9 failed logins just before it and 10 just after it.
+
+Addresses from the same IPv6 `/56` network count as one address.
+
+The counters are in the memory of one server process (`MemoryStore`):
+
+- A restart resets all limits.
+- Several server processes do not share the counters. Each one applies the limits separately, so a client can get up to the limit from each of them. Run one process if the limits must be exact.
+
 To try it over local HTTP, start the server with `COOKIE_SECURE=false`. Otherwise the client does not send the cookie back. Write the body to a file first, so that the password does not get into the shell history:
 
 ```sh
@@ -120,6 +137,7 @@ Errors have the format `{"error":{"code":"...","message":"..."}}`:
 | `404`  | `NOT_FOUND`              | The path does not exist                              |
 | `413`  | `PAYLOAD_TOO_LARGE`      | The body is too large                                |
 | `415`  | `UNSUPPORTED_MEDIA_TYPE` | The body is not `application/json`                   |
+| `429`  | `TOO_MANY_REQUESTS`      | A login limit is exceeded                            |
 | `500`  | `INTERNAL_SERVER_ERROR`  | An unexpected error. The details are only in the log |
 
 ## Run the tests

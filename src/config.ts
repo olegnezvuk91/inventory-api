@@ -5,6 +5,8 @@ export interface Config {
   cookieSecure: boolean;
   /** The only origin that browser clients may use. */
   allowedOrigin?: string | undefined;
+  /** How many own proxies are in front of the application. */
+  trustProxyHops: number;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
@@ -13,6 +15,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     databasePath: parseDatabasePath(env.DATABASE_PATH ?? "./data/inventory.db"),
     cookieSecure: parseCookieSecure(env.COOKIE_SECURE ?? "true"),
     allowedOrigin: parseAllowedOrigin(env.ALLOWED_ORIGIN),
+    trustProxyHops: parseTrustProxyHops(env.TRUST_PROXY_HOPS ?? "0"),
   };
 }
 
@@ -57,4 +60,14 @@ function parseAllowedOrigin(value: string | undefined): string | undefined {
     );
   }
   return value;
+}
+
+function parseTrustProxyHops(value: string): number {
+  const hops = Number(value);
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(hops)) {
+    throw new Error(
+      `TRUST_PROXY_HOPS must be a non-negative integer, received "${value}"`,
+    );
+  }
+  return hops;
 }

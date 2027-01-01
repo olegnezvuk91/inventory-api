@@ -6,6 +6,7 @@ test("uses the defaults when no variables are set", () => {
     port: 3000,
     databasePath: "./data/inventory.db",
     cookieSecure: true,
+    trustProxyHops: 0,
   });
 });
 
@@ -15,6 +16,7 @@ test("reads every setting from the environment", () => {
     DATABASE_PATH: "/var/lib/shop.db",
     COOKIE_SECURE: "false",
     ALLOWED_ORIGIN: "https://shop.example",
+    TRUST_PROXY_HOPS: "2",
   };
 
   expect(loadConfig(env)).toEqual({
@@ -22,6 +24,7 @@ test("reads every setting from the environment", () => {
     databasePath: "/var/lib/shop.db",
     cookieSecure: false,
     allowedOrigin: "https://shop.example",
+    trustProxyHops: 2,
   });
 });
 
@@ -112,3 +115,18 @@ test("the error for an invalid ALLOWED_ORIGIN does not repeat its value", () => 
   expect(message).not.toContain("secret-password");
   expect(message).not.toContain(value);
 });
+
+test.each(["0", "1"])("accepts the TRUST_PROXY_HOPS %j", (hops) => {
+  expect(loadConfig({ TRUST_PROXY_HOPS: hops }).trustProxyHops).toBe(
+    Number(hops),
+  );
+});
+
+test.each(["", " ", "-1", "1.5", "1e1", "true", "one", " 1", "9".repeat(20)])(
+  "rejects the invalid TRUST_PROXY_HOPS %j",
+  (value) => {
+    expect(() => loadConfig({ TRUST_PROXY_HOPS: value })).toThrow(
+      "TRUST_PROXY_HOPS must be a non-negative integer",
+    );
+  },
+);

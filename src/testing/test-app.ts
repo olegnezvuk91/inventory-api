@@ -12,18 +12,22 @@ export const adminInput = {
   password: "correct horse battery staple",
 };
 
+type Overrides = Partial<Omit<AppDependencies, "config">> & {
+  config?: Partial<AppDependencies["config"]>;
+};
+
 /**
  * Creates an application with its own database for the calling test only.
  * The database has no employees.
  */
-export function createTestApp(overrides: Partial<AppDependencies> = {}): {
+export function createTestApp({ config, ...overrides }: Overrides = {}): {
   app: Express;
   db: Database;
 } {
   const db = createTestDatabase();
   const app = createApp({
     db,
-    config: { cookieSecure: true },
+    config: { cookieSecure: true, trustProxyHops: 0, ...config },
     passwordHasher,
     ...overrides,
   });
@@ -32,7 +36,7 @@ export function createTestApp(overrides: Partial<AppDependencies> = {}): {
 
 /** Like `createTestApp`, with an admin that has the details of `adminInput`. */
 export async function createTestAppWithAdmin(
-  overrides: Partial<AppDependencies> = {},
+  overrides: Overrides = {},
 ): Promise<{ app: Express; db: Database }> {
   const testApp = createTestApp(overrides);
   await createFirstAdmin(testApp.db, adminInput);

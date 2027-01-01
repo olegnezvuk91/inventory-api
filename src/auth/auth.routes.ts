@@ -11,6 +11,11 @@ import { toEmployeeResponse } from "../employees/employee.ts";
 import { HttpError } from "../http/errors.ts";
 import { jsonBody, validateBody } from "../http/json-body.ts";
 import {
+  getAddressKey,
+  limitFailures,
+  limitRequests,
+} from "../http/rate-limits.ts";
+import {
   getCurrentEmployee,
   getCurrentSessionToken,
 } from "./require-session.ts";
@@ -26,31 +31,30 @@ const loginSchema = z.object(
   "must be a JSON object",
 );
 
+const MAX_LOGIN_REQUESTS = 100;
+const MAX_FAILED_LOGINS = 10;
+const TOO_MANY_LOGINS = "Too many login attempts, try again later";
+
 export function createAuthRouter({
   db,
   config,
   passwordHasher,
 }: AppDependencies): Router {
   const router = Router();
+  const limitLoginRequests = limitRequests(MAX_LOGIN_REQUESTS, TOO_MANY_LOGINS);
+  const limitFailedLogins = limitFailures(
+    MAX_FAILED_LOGINS,
+    "INVALID_CREDENTIALS",
+    TOO_MANY_LOGINS,
+  );
 
-  router.post("/auth/login", jsonBody, async (req, res) => {
+  // The limit must stay before the body is parsed.
+  router.post("/auth/login", limitLoginRequests, jsonBody, async (req, res) => {
     const { email, password } = validateBody(loginSchema, req.body);
-    const employee = db
-      .select()
-      .from(employees)
-      .where(eq(employees.email, email))
-      .get();
-
-    const isPasswordCorrect = employee
-      ? await passwordHasher.verify(password, employee.passwordHash)
-      : await spendHashingTime(password);
-    if (!employee?.isActive || !isPasswordCorrect) {
-      throw new HttpError(
-        401,
-        "INVALID_CREDENTIALS",
-        "Email or password is incorrect",
-      );
-    }
+    const employee = await limitFailedLogins(
+      `${getAddressKey(req)} ${email}`,
+      () => verifyCredentials(email, password),
+    );
 
     const token = createSession(db, employee.id, readSessionCookie(req));
     setSessionCookie(res, token, config.cookieSecure);
@@ -68,6 +72,26 @@ export function createAuthRouter({
   });
 
   return router;
+
+  async function verifyCredentials(email: string, password: string) {
+    const employee = db
+      .select()
+      .from(employees)
+      .where(eq(employees.email, email))
+      .get();
+
+    const isPasswordCorrect = employee
+      ? await passwordHasher.verify(password, employee.passwordHash)
+      : await spendHashingTime(password);
+    if (!employee?.isActive || !isPasswordCorrect) {
+      throw new HttpError(
+        401,
+        "INVALID_CREDENTIALS",
+        "Email or password is incorrect",
+      );
+    }
+    return employee;
+  }
 
   // Without this, a fast response would reveal that the email is unknown.
   async function spendHashingTime(password: string): Promise<false> {
