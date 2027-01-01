@@ -1,6 +1,6 @@
 # 05: Limit login attempts
 
-Status: ready-for-agent
+Status: done
 
 Blocked by: 04
 
@@ -16,21 +16,21 @@ Both login rate limits use fixed 15-minute windows starting with the first count
 
 ## Acceptance criteria
 
-- [ ] After 10 `INVALID_CREDENTIALS` results within a fixed window for one pair of normalized email and IP key, the next attempt in that window returns `429 TOO_MANY_REQUESTS`, also with the correct password. The letter case of the email does not give new attempts.
-- [ ] Another email from the same IP address is not affected by this limit.
-- [ ] Successful logins and validation errors do not count as failed attempts.
-- [ ] After 100 login requests within a fixed window for one IP key, the next one in that window returns `429`. Successful logins, malformed JSON, a wrong content type and invalid input all count.
-- [ ] The limit for the IP address applies before the body is parsed or validated.
-- [ ] Requests rejected by the `Origin` check do not count towards any limit.
-- [ ] Both limits allow requests again when their fixed window ends, 15 minutes after its first counted request.
-- [ ] Parallel requests cannot bypass the limits. A failed attempt is reserved before password verification and released if the result is not a failure. At most 10 verifications run at once for one pair, and further requests get `429` without running Argon2id. This maximum also holds across a window boundary.
-- [ ] Unknown and known emails are limited in the same way.
-- [ ] With `TRUST_PROXY_HOPS` at `0`, a changed `X-Forwarded-For` does not give new attempts. With `1`, the address added by the proxy is used, and values that the client puts before it have no effect.
-- [ ] An invalid `TRUST_PROXY_HOPS`, such as a negative number, a fraction or text, stops the start with a clear error.
-- [ ] Counters are stored in memory, are local to each application instance, and reset on process restart.
-- [ ] `express-rate-limit` is added as a direct dependency.
-- [ ] The README and `.env.example` describe `TRUST_PROXY_HOPS`. The README describes the limits.
-- [ ] Tests, lint, typecheck and the format check pass, and the code review is done.
+- [x] After 10 `INVALID_CREDENTIALS` results within a fixed window for one pair of normalized email and IP key, the next attempt in that window returns `429 TOO_MANY_REQUESTS`, also with the correct password. The letter case of the email does not give new attempts.
+- [x] Another email from the same IP address is not affected by this limit.
+- [x] Successful logins and validation errors do not count as failed attempts.
+- [x] After 100 login requests within a fixed window for one IP key, the next one in that window returns `429`. Successful logins, malformed JSON, a wrong content type and invalid input all count.
+- [x] The limit for the IP address applies before the body is parsed or validated.
+- [x] Requests rejected by the `Origin` check do not count towards any limit.
+- [x] Both limits allow requests again when their fixed window ends, 15 minutes after its first counted request.
+- [x] Parallel requests cannot bypass the limits. A failed attempt is reserved before password verification and released if the result is not a failure. At most 10 verifications run at once for one pair, and further requests get `429` without running Argon2id. This maximum also holds across a window boundary.
+- [x] Unknown and known emails are limited in the same way.
+- [x] With `TRUST_PROXY_HOPS` at `0`, a changed `X-Forwarded-For` does not give new attempts. With `1`, the address added by the proxy is used, and values that the client puts before it have no effect.
+- [x] An invalid `TRUST_PROXY_HOPS`, such as a negative number, a fraction or text, stops the start with a clear error.
+- [x] Counters are stored in memory, are local to each application instance, and reset on process restart.
+- [x] `express-rate-limit` is added as a direct dependency.
+- [x] The README and `.env.example` describe `TRUST_PROXY_HOPS`. The README describes the limits.
+- [x] Tests, lint, typecheck and the format check pass, and the code review is done.
 
 ## Testing
 
