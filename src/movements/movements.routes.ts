@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, desc, eq, lt } from "drizzle-orm";
 import { Router } from "express";
 import type { AppDependencies } from "../app.ts";
 import {
@@ -6,11 +6,12 @@ import {
   recheckSession,
 } from "../auth/require-session.ts";
 import type { Database } from "../db/database.ts";
-import { movements, products } from "../db/schema.ts";
+import { employees, movements, products } from "../db/schema.ts";
 import type { Employee } from "../employees/employee.ts";
 import { HttpError } from "../http/errors.ts";
 import { jsonBody, strictBodySchema, validateBody } from "../http/json-body.ts";
 import { handleMalformedId, parseId } from "../http/path-id.ts";
+import { parseHistoryPage } from "./history-page.ts";
 import { noteSchema, quantitySchema } from "./movement-rules.ts";
 import { fromThousandths, isWholeQuantity } from "./quantity.ts";
 
@@ -57,6 +58,34 @@ export function createMovementsRouter({ db }: AppDependencies): Router {
     },
   );
 
+  router.get("/products/:id/movements", (req, res) => {
+    const productId = parseId(req.params.id);
+    const { limit, before } = parseHistoryPage(req.query);
+    // Otherwise an unknown product would have an empty history.
+    requireProduct(db, productId);
+    const page = db
+      .select({
+        movement: movements,
+        employee: { id: employees.id, name: employees.name },
+      })
+      .from(movements)
+      .innerJoin(employees, eq(movements.employeeId, employees.id))
+      .where(
+        and(
+          eq(movements.productId, productId),
+          before === undefined ? undefined : lt(movements.id, before),
+        ),
+      )
+      .orderBy(desc(movements.id))
+      .limit(limit)
+      .all();
+    res.json(
+      page.map(({ movement, employee }) =>
+        toMovementResponse(movement, employee),
+      ),
+    );
+  });
+
   router.use("/products", handleMalformedId);
 
   return router;
@@ -68,19 +97,25 @@ function checkProductAndQuantity(
   productId: number,
   quantityThousandths: number,
 ): void {
-  const product = tx
-    .select({ unit: products.unit })
-    .from(products)
-    .where(eq(products.id, productId))
-    .get();
-  if (!product) throw new HttpError(404, "NOT_FOUND", "Product not found");
-  if (product.unit === "pcs" && !isWholeQuantity(quantityThousandths)) {
+  const { unit } = requireProduct(tx, productId);
+  if (unit === "pcs" && !isWholeQuantity(quantityThousandths)) {
     throw new HttpError(
       400,
       "VALIDATION_ERROR",
       "quantity must be a whole number for a product in pcs",
     );
   }
+}
+
+/** Returns the product. Throws if it does not exist. */
+function requireProduct(db: Pick<Database, "select">, productId: number) {
+  const product = db
+    .select({ unit: products.unit })
+    .from(products)
+    .where(eq(products.id, productId))
+    .get();
+  if (!product) throw new HttpError(404, "NOT_FOUND", "Product not found");
+  return product;
 }
 
 /** Lists every field on purpose: a new column must not appear in responses. */

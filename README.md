@@ -1,6 +1,6 @@
 # Inventory API
 
-Inventory API for a small shop. It currently has a health check, login for employees, a change of the own password, endpoints for admins to create, view, change and deactivate employees and reset their passwords, a command that creates the first admin, and endpoints to create and view products and to record receipts. Write-offs cannot be recorded yet.
+Inventory API for a small shop. It currently has a health check, login for employees, a change of the own password, endpoints for admins to create, view, change and deactivate employees and reset their passwords, a command that creates the first admin, and endpoints to create and view products, to record receipts and to view the movements of a product. Write-offs cannot be recorded yet.
 
 Stack: Node.js, TypeScript, Express 5, Drizzle ORM and SQLite.
 
@@ -90,6 +90,7 @@ Every endpoint requires a session, except `GET /health` and `POST /auth/login`. 
 | `GET /products`               | authenticated | none                                       | `200`, an array of all products      |
 | `GET /products/:id`           | authenticated | none                                       | `200`, the product                   |
 | `POST /products/:id/receipts` | authenticated | `quantity`, optional `note`                | `201`, the new movement              |
+| `GET /products/:id/movements` | authenticated | query: optional `limit`, `before`          | `200`, an array of movements         |
 
 `POST /auth/login` needs a JSON body and `Content-Type: application/json`. The letter case of the email does not matter. The session ends 7 days after login, and use does not extend it. Its token is only in the `HttpOnly` cookie `session`, never in the response body.
 
@@ -226,7 +227,7 @@ Every employee can record a receipt when a product enters the warehouse. The sto
 - `quantity`: a number greater than 0 and at most 1,000,000, in the unit of the product. It has at most 3 decimal places for `kg`, `l` and `m`, and none for `pcs`. Another number returns `400` and is never rounded. The check applies to the number after JSON parsing, so digits beyond the precision of a JavaScript number are not detected.
 - `note`: optional, at most 500 characters. Spaces around it are removed. A missing, `null` or empty note is `null` in the response.
 
-Repeating a request can record the same movement twice. If the response was lost, check the stock of the product before you send the request again.
+Repeating a request can record the same movement twice. If the response was lost, check the history of the product before you send the request again: the newest movements show whether yours is there, with its quantity, note, time and employee.
 
 ```sh
 # receipt.json: {"quantity":12.5,"note":"Initial stock"}
@@ -244,6 +245,22 @@ A movement in a response looks like this:
   "createdAt": "2026-03-02T09:00:00.000Z",
   "employee": { "id": 2, "name": "Taras Bondar" }
 }
+```
+
+### View the movement history
+
+Every employee can view the movements of a product with `GET /products/:id/movements`. They are ordered from the newest to the oldest. Each one has the form above. The name of the employee is the current one, also if they were renamed or deactivated.
+
+The history comes in pages. Two optional query parameters choose the page. Another value returns `400`. Other parameters are ignored.
+
+- `limit`: how many movements to return, 1 to 200. The default is 50.
+- `before`: the `id` of a movement. Only movements with a smaller `id` are returned.
+
+To read the next page, set `before` to the `id` of the last movement that you got. New movements do not shift the older pages. An empty array means that there are no more movements.
+
+```sh
+curl -i -b cookies.txt http://localhost:3000/products/1/movements
+curl -i -b cookies.txt "http://localhost:3000/products/1/movements?limit=20&before=120"
 ```
 
 ### Errors

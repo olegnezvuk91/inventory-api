@@ -1,12 +1,11 @@
 import type { ErrorRequestHandler } from "express";
 import { HttpError } from "./errors.ts";
+import { parsePositiveInteger } from "./positive-integer.ts";
 
 /** Parses an id from a path. Anything but a positive integer is an error. */
 export function parseId(value: string): number {
-  const id = Number(value);
-  if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(id)) {
-    throw invalidId();
-  }
+  const id = parsePositiveInteger(value);
+  if (id === undefined) throw invalidId();
   return id;
 }
 

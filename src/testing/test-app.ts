@@ -160,3 +160,15 @@ export function getProduct(
 ): request.Test {
   return request(app).get(`/products/${id}`).set("Cookie", cookie);
 }
+
+/** Views the movements of one product. `query` starts with "?" if it is set. */
+export function getMovements(
+  app: Express,
+  cookie: string,
+  productId: number | string,
+  query = "",
+): request.Test {
+  return request(app)
+    .get(`/products/${productId}/movements${query}`)
+    .set("Cookie", cookie);
+}
