@@ -1,6 +1,6 @@
 # 01: Create the first admin with a command
 
-Status: ready-for-agent
+Status: done
 
 Blocked by: None (can start immediately)
 
@@ -18,19 +18,19 @@ This ticket has no HTTP endpoint. Do not add one only to verify the result.
 
 ## Acceptance criteria
 
-- [ ] A generated migration adds employees with the fields from the spec. The database enforces a unique normalized email.
-- [ ] The command creates an active employee with the role `admin`. The email is stored in lower case.
-- [ ] The command asks for the password without showing it. The password cannot be passed as an argument.
-- [ ] The command can create another admin when employees already exist.
-- [ ] Invalid data or a taken email, also in another letter case, creates nothing, gives a clear error and a non-zero exit code.
-- [ ] Without applied migrations the command fails with a clear error.
-- [ ] A name has 1 to 100 characters. A new password has 15 to 128 Unicode code points. Tests cover both password limits, including characters that take two UTF-16 code units.
-- [ ] The password is not trimmed or changed: a password with leading and trailing spaces verifies only with those spaces.
-- [ ] Passwords are hashed with Argon2id and the parameters from the spec, asynchronously. The salt and the parameters are stored with the hash, and equal passwords have different hashes.
-- [ ] The output of the command never contains the password or its hash.
-- [ ] `zod` is added as a direct dependency.
-- [ ] The README describes the command.
-- [ ] Tests, lint, typecheck and the format check pass, and the code review is done.
+- [x] A generated migration adds employees with the fields from the spec. The database enforces a unique normalized email.
+- [x] The command creates an active employee with the role `admin`. The email is stored in lower case.
+- [x] The command asks for the password without showing it. The password cannot be passed as an argument.
+- [x] The command can create another admin when employees already exist.
+- [x] Invalid data or a taken email, also in another letter case, creates nothing, gives a clear error and a non-zero exit code.
+- [x] Without applied migrations the command fails with a clear error.
+- [x] A name has 1 to 100 characters. A new password has 15 to 128 Unicode code points. Tests cover both password limits, including characters that take two UTF-16 code units.
+- [x] The password is not trimmed or changed: a password with leading and trailing spaces verifies only with those spaces.
+- [x] Passwords are hashed with Argon2id and the parameters from the spec, asynchronously. The salt and the parameters are stored with the hash, and equal passwords have different hashes.
+- [x] The output of the command never contains the password or its hash.
+- [x] `zod` is added as a direct dependency.
+- [x] The README describes the command.
+- [x] Tests, lint, typecheck and the format check pass, and the code review is done.
 
 ## Testing
 
