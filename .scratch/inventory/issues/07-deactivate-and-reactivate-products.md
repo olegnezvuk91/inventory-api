@@ -1,6 +1,6 @@
 # 07: Deactivate and reactivate products
 
-Status: ready-for-agent
+Status: done
 
 **Spec:** [Inventory](../spec.md)
 
@@ -18,58 +18,58 @@ This is the last ticket of the feature, so it ends with a check of the whole spe
 
 ### Deactivate and reactivate
 
-- [ ] `PATCH /products/:id` also accepts `isActive`. `false` deactivates a product with zero stock, with or without movements. `true` reactivates it. Repeating the current value is accepted.
-- [ ] A value that is not `true` or `false` returns `400`.
-- [ ] Deactivating a product with stock returns `409` with `PRODUCT_HAS_STOCK`, and no field of the request is changed.
-- [ ] A deactivated product stays in `GET /products`, in the order by `id`, with `isActive` `false` and its stock. `GET /products/:id` and its history still work.
-- [ ] The name and the SKU of a deactivated product can be changed.
-- [ ] The SKU of a deactivated product stays taken, both for a new product and for a change of another one: `409` with `SKU_TAKEN`.
-- [ ] After reactivation, the old history is unchanged, and new movements are accepted.
+- [x] `PATCH /products/:id` also accepts `isActive`. `false` deactivates a product with zero stock, with or without movements. `true` reactivates it. Repeating the current value is accepted.
+- [x] A value that is not `true` or `false` returns `400`.
+- [x] Deactivating a product with stock returns `409` with `PRODUCT_HAS_STOCK`, and no field of the request is changed.
+- [x] A deactivated product stays in `GET /products`, in the order by `id`, with `isActive` `false` and its stock. `GET /products/:id` and its history still work.
+- [x] The name and the SKU of a deactivated product can be changed.
+- [x] The SKU of a deactivated product stays taken, both for a new product and for a change of another one: `409` with `SKU_TAKEN`.
+- [x] After reactivation, the old history is unchanged, and new movements are accepted.
 
 ### Movements of a deactivated product
 
-- [ ] A receipt and a write-off return `409` with `PRODUCT_DEACTIVATED`, and nothing is recorded.
-- [ ] A write-off returns `PRODUCT_DEACTIVATED`, not `INSUFFICIENT_STOCK`, although the stock is 0.
-- [ ] A receipt of the maximum quantity returns `PRODUCT_DEACTIVATED`. Code review confirms that the active flag is checked before the maximum stock. A test cannot show the priority over `STOCK_LIMIT_EXCEEDED` with valid data: a deactivated product has zero stock, and one receipt cannot exceed the maximum from zero.
+- [x] A receipt and a write-off return `409` with `PRODUCT_DEACTIVATED`, and nothing is recorded.
+- [x] A write-off returns `PRODUCT_DEACTIVATED`, not `INSUFFICIENT_STOCK`, although the stock is 0.
+- [x] A receipt of the maximum quantity returns `PRODUCT_DEACTIVATED`. Code review confirms that the active flag is checked before the maximum stock. A test cannot show the priority over `STOCK_LIMIT_EXCEEDED` with valid data: a deactivated product has zero stock, and one receipt cannot exceed the maximum from zero.
 
 ### Order of errors in `PATCH`
 
-- [ ] A request that breaks all three rules returns `UNIT_LOCKED`, and nothing changes.
-- [ ] A request that deactivates a product with stock and uses a taken SKU returns `PRODUCT_HAS_STOCK`, and nothing changes.
+- [x] A request that breaks all three rules returns `UNIT_LOCKED`, and nothing changes.
+- [x] A request that deactivates a product with stock and uses a taken SKU returns `PRODUCT_HAS_STOCK`, and nothing changes.
 
 ### Simultaneous requests
 
-- [ ] A deactivation is completed while a receipt arrives: the receipt returns `PRODUCT_DEACTIVATED`, and the stock stays 0.
-- [ ] A receipt is recorded while a deactivation arrives: the deactivation returns `PRODUCT_HAS_STOCK`, and the product stays active.
-- [ ] Code review confirms that the stock and the active flag are checked in the same `immediate` transaction as the write.
+- [x] A deactivation is completed while a receipt arrives: the receipt returns `PRODUCT_DEACTIVATED`, and the stock stays 0.
+- [x] A receipt is recorded while a deactivation arrives: the deactivation returns `PRODUCT_HAS_STOCK`, and the product stays active.
+- [x] Code review confirms that the stock and the active flag are checked in the same `immediate` transaction as the write.
 
 ### Documentation
 
-- [ ] The README describes `isActive`, the rules for a deactivated product, `PRODUCT_HAS_STOCK`, `PRODUCT_DEACTIVATED` and the order of errors in `PATCH`.
+- [x] The README describes `isActive`, the rules for a deactivated product, `PRODUCT_HAS_STOCK`, `PRODUCT_DEACTIVATED` and the order of errors in `PATCH`.
 
 ### Final check of the inventory spec
 
 Check each group of acceptance criteria in the spec against the finished code and its tests, not against the checkboxes of the earlier tickets. Report the test that covers each criterion.
 
-- [ ] **Access** (01, 02, 03, 04, 06)
-- [ ] **Employees** (01)
-- [ ] **Products** (01, 06, 07)
-- [ ] **List of products** (01, 02, 07)
-- [ ] **Order of errors in `PATCH`** (06, 07)
-- [ ] **Unit** (06)
-- [ ] **Deactivation** (07)
-- [ ] **Quantity** (02, 04)
-- [ ] **Recording a movement** (02, 03, 04)
-- [ ] **Note** (02, 04)
-- [ ] **Write-offs** (04)
-- [ ] **Maximum stock** (05)
-- [ ] **History** (03)
-- [ ] **Races** (02, 04, 05, 06, 07)
-- [ ] All 48 user stories are met.
-- [ ] Every write uses one `immediate` transaction, and products depend on movements without a cycle.
-- [ ] The README covers all inventory endpoints, rules and error codes of the spec and the risk of a repeated request.
-- [ ] Nothing from the "Out of Scope" section was added.
-- [ ] The full test suite, lint, typecheck and format check pass.
+- [x] **Access** (01, 02, 03, 04, 06)
+- [x] **Employees** (01)
+- [x] **Products** (01, 06, 07)
+- [x] **List of products** (01, 02, 07)
+- [x] **Order of errors in `PATCH`** (06, 07)
+- [x] **Unit** (06)
+- [x] **Deactivation** (07)
+- [x] **Quantity** (02, 04)
+- [x] **Recording a movement** (02, 03, 04)
+- [x] **Note** (02, 04)
+- [x] **Write-offs** (04)
+- [x] **Maximum stock** (05)
+- [x] **History** (03)
+- [x] **Races** (02, 04, 05, 06, 07)
+- [x] All 48 user stories are met.
+- [x] Every write uses one `immediate` transaction, and products depend on movements without a cycle.
+- [x] The README covers all inventory endpoints, rules and error codes of the spec and the risk of a repeated request.
+- [x] Nothing from the "Out of Scope" section was added.
+- [x] The full test suite, lint, typecheck and format check pass.
 
 ## Manual API checks
 
