@@ -1,6 +1,6 @@
 # Inventory API
 
-Inventory API for a small shop. It currently has a health check, login for employees and a command that creates the first admin. There are no inventory endpoints yet.
+Inventory API for a small shop. It currently has a health check, login for employees, endpoints for admins to create and view employees, and a command that creates the first admin. There are no inventory endpoints yet.
 
 Stack: Node.js, TypeScript, Express 5, Drizzle ORM and SQLite.
 
@@ -74,12 +74,15 @@ You can run the command again at any time to create another admin, for example i
 
 Every endpoint requires a session, except `GET /health` and `POST /auth/login`. An unknown path returns `401` without a session and `404` with one.
 
-| Method and path     | Access        | Input               | Success                              |
-| ------------------- | ------------- | ------------------- | ------------------------------------ |
-| `GET /health`       | public        | none                | `200`, `{"status":"ok"}`             |
-| `POST /auth/login`  | public        | `email`, `password` | `200`, the employee, session cookie  |
-| `GET /auth/me`      | authenticated | none                | `200`, the logged-in employee        |
-| `POST /auth/logout` | authenticated | none                | `204`, the session cookie is cleared |
+| Method and path      | Access        | Input                               | Success                              |
+| -------------------- | ------------- | ----------------------------------- | ------------------------------------ |
+| `GET /health`        | public        | none                                | `200`, `{"status":"ok"}`             |
+| `POST /auth/login`   | public        | `email`, `password`                 | `200`, the employee, session cookie  |
+| `GET /auth/me`       | authenticated | none                                | `200`, the logged-in employee        |
+| `POST /auth/logout`  | authenticated | none                                | `204`, the session cookie is cleared |
+| `POST /employees`    | admin         | `name`, `email`, `role`, `password` | `201`, the new employee              |
+| `GET /employees`     | admin         | none                                | `200`, an array of all employees     |
+| `GET /employees/:id` | admin         | none                                | `200`, the employee                  |
 
 `POST /auth/login` needs a JSON body and `Content-Type: application/json`. The letter case of the email does not matter. The session ends 7 days after login, and use does not extend it. Its token is only in the `HttpOnly` cookie `session`, never in the response body.
 
@@ -125,6 +128,25 @@ An employee in a response looks like this:
 }
 ```
 
+### Manage employees
+
+Only an admin can use the `/employees` endpoints. Staff always get `403`, also with an invalid `id` or body.
+
+`POST /employees` needs a JSON body and `Content-Type: application/json`. The rules for the name, email and password are the same as in the command that creates the first admin. The `role` is `admin` or `staff`. The new employee is active and can log in at once. If the admin logs out before the employee is stored, the request returns `401` and creates nothing.
+
+`GET /employees` has no pagination. In `GET /employees/:id`, the `id` is a positive integer. Another format returns `400`, and an `id` that does not exist returns `404`.
+
+```sh
+# employee.json: {"name":"Taras Bondar","email":"taras@shop.example","role":"staff","password":"..."}
+curl -i -b cookies.txt -H "Content-Type: application/json" -d @employee.json http://localhost:3000/employees
+curl -i -b cookies.txt http://localhost:3000/employees
+curl -i -b cookies.txt http://localhost:3000/employees/2
+```
+
+Delete `employee.json` afterwards. It contains a password.
+
+### Errors
+
 Errors have the format `{"error":{"code":"...","message":"..."}}`:
 
 | Status | Code                     | When                                                 |
@@ -134,7 +156,9 @@ Errors have the format `{"error":{"code":"...","message":"..."}}`:
 | `401`  | `UNAUTHENTICATED`        | The session is missing, unknown, expired or ended    |
 | `401`  | `INVALID_CREDENTIALS`    | Login failed. The reason is not given                |
 | `403`  | `ORIGIN_NOT_ALLOWED`     | The `Origin` header is not `ALLOWED_ORIGIN`          |
-| `404`  | `NOT_FOUND`              | The path does not exist                              |
+| `403`  | `FORBIDDEN`              | The role of the employee does not allow the action   |
+| `404`  | `NOT_FOUND`              | The path or the employee does not exist              |
+| `409`  | `EMAIL_TAKEN`            | Another employee already has the email               |
 | `413`  | `PAYLOAD_TOO_LARGE`      | The body is too large                                |
 | `415`  | `UNSUPPORTED_MEDIA_TYPE` | The body is not `application/json`                   |
 | `429`  | `TOO_MANY_REQUESTS`      | A login limit is exceeded                            |

@@ -5,6 +5,7 @@ import type { PasswordHasher } from "./auth/password-hasher.ts";
 import { requireSession } from "./auth/require-session.ts";
 import type { Config } from "./config.ts";
 import type { Database } from "./db/database.ts";
+import { createEmployeesRouter } from "./employees/employees.routes.ts";
 import { healthRouter } from "./health/health.routes.ts";
 import { errorHandler, notFoundHandler } from "./http/errors.ts";
 
@@ -28,6 +29,7 @@ export function createApp(dependencies: AppDependencies): Express {
   app.use(requireSession(dependencies.db, PUBLIC_ENDPOINTS));
   app.use(healthRouter);
   app.use(createAuthRouter(dependencies));
+  app.use(createEmployeesRouter(dependencies));
   app.use(notFoundHandler);
   app.use(errorHandler);
 

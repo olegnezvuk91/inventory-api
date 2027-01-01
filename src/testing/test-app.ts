@@ -65,3 +65,20 @@ export async function logIn(
 export function getMe(app: Express, cookie: string): request.Test {
   return request(app).get("/auth/me").set("Cookie", cookie);
 }
+
+/** The input for a staff employee, with the same password as the admin. */
+export const staffInput = {
+  name: "Taras Bondar",
+  email: "taras@shop.example",
+  role: "staff",
+  password: adminInput.password,
+};
+
+/** Creates an employee through the API. `cookie` is the session of an admin. */
+export function createEmployee(
+  app: Express,
+  cookie: string,
+  body: object = staffInput,
+): request.Test {
+  return request(app).post("/employees").set("Cookie", cookie).send(body);
+}

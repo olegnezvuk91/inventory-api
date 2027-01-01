@@ -1,3 +1,4 @@
+import { SqliteError } from "better-sqlite3";
 import { employees } from "../db/schema.ts";
 
 /** An employee without the password hash. */
@@ -12,6 +13,14 @@ export const employeeColumns = {
   isActive: employees.isActive,
   createdAt: employees.createdAt,
 };
+
+/** Whether a write to `employees` failed because the email is taken. */
+export function isEmailTakenError(error: unknown): boolean {
+  // The email is the only unique column that a write sets.
+  return (
+    error instanceof SqliteError && error.code === "SQLITE_CONSTRAINT_UNIQUE"
+  );
+}
 
 /** Lists every field on purpose: a new column must not appear in responses. */
 export function toEmployeeResponse(employee: Employee) {

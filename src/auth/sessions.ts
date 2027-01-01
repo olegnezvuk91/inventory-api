@@ -43,7 +43,7 @@ export function createSession(
 
 /** Returns the employee if the session has not expired and they are active. */
 export function findSessionEmployee(
-  db: Database,
+  db: Pick<Database, "select">,
   token: string,
 ): Employee | undefined {
   return db

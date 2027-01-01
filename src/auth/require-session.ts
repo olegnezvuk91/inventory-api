@@ -23,13 +23,17 @@ export function requireSession(
     const employee =
       token === undefined ? undefined : findSessionEmployee(db, token);
     if (token === undefined || !employee) {
-      throw new HttpError(401, "UNAUTHENTICATED", "Authentication is required");
+      throw unauthenticated();
     }
 
     res.locals.employee = employee;
     res.locals.sessionToken = token;
     next();
   };
+}
+
+export function unauthenticated(): HttpError {
+  return new HttpError(401, "UNAUTHENTICATED", "Authentication is required");
 }
 
 /** The logged-in employee. Use it only behind `requireSession`. */

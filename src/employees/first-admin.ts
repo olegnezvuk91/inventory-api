@@ -3,6 +3,7 @@ import { z } from "zod";
 import { passwordHasher } from "../auth/password-hasher.ts";
 import type { Database } from "../db/database.ts";
 import { employees } from "../db/schema.ts";
+import { isEmailTakenError } from "./employee.ts";
 import {
   emailSchema,
   nameSchema,
@@ -40,12 +41,13 @@ export async function createFirstAdmin(
 }
 
 function explainInsertError(error: unknown): unknown {
-  if (!(error instanceof SqliteError)) return error;
-  // The email is the only unique column that the command sets.
-  if (error.code === "SQLITE_CONSTRAINT_UNIQUE") {
+  if (isEmailTakenError(error)) {
     return new FirstAdminError("email is already taken");
   }
-  if (error.message === "no such table: employees") {
+  if (
+    error instanceof SqliteError &&
+    error.message === "no such table: employees"
+  ) {
     return new FirstAdminError(
       "The database has no employees table. Run `npm run db:migrate` first",
     );
