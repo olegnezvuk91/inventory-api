@@ -1,6 +1,6 @@
 # Inventory API
 
-Inventory API for a small shop. It currently has a health check, login for employees, a change of the own password, endpoints for admins to create, view, change and deactivate employees and reset their passwords, a command that creates the first admin, and endpoints to create and view products, to record receipts and write-offs and to view the movements of a product.
+Inventory API for a small shop. It currently has a health check, login for employees, a change of the own password, endpoints for admins to create, view, change and deactivate employees and reset their passwords, a command that creates the first admin, and endpoints to create, view and change products, to record receipts and write-offs and to view the movements of a product.
 
 Stack: Node.js, TypeScript, Express 5, Drizzle ORM and SQLite.
 
@@ -89,6 +89,7 @@ Every endpoint requires a session, except `GET /health` and `POST /auth/login`. 
 | `POST /products`                | admin         | `name`, `sku`, `unit`                      | `201`, the new product               |
 | `GET /products`                 | authenticated | none                                       | `200`, an array of all products      |
 | `GET /products/:id`             | authenticated | none                                       | `200`, the product                   |
+| `PATCH /products/:id`           | admin         | any of `name`, `sku`, `unit`               | `200`, the changed product           |
 | `POST /products/:id/receipts`   | authenticated | `quantity`, optional `note`                | `201`, the new movement              |
 | `POST /products/:id/write-offs` | authenticated | `quantity`, optional `note`                | `201`, the new movement              |
 | `GET /products/:id/movements`   | authenticated | query: optional `limit`, `before`          | `200`, an array of movements         |
@@ -188,7 +189,7 @@ Delete `employee.json` and `password.json` afterwards. Both contain passwords.
 
 ### Manage products
 
-Only an admin can create a product. Every employee can view products.
+Only an admin can create or change a product. Every employee can view products.
 
 `POST /products` needs a JSON body and `Content-Type: application/json`. An unknown field returns `400`. If the admin logs out, is deactivated or loses the role before the product is stored, the request returns `401` or `403` and creates nothing.
 
@@ -198,11 +199,16 @@ Only an admin can create a product. Every employee can view products.
 
 `GET /products` has no pagination. It is ordered by `id` and includes products with zero stock. An `id` in a path is a positive integer. Another format returns `400`, and an `id` that does not exist returns `404`.
 
+`PATCH /products/:id` needs a JSON body and `Content-Type: application/json`. It changes only the fields in the body: any of `name`, `sku` and `unit`, with the same rules as for a new product. An empty body or an unknown field, such as `stock`, returns `400`. If a request fails, nothing is changed. Staff always get `403`, also with an invalid `id` or body. If the admin logs out, is deactivated or loses the role before the change is stored, the request returns `401` or `403`.
+
+The name and the SKU can be changed at any time. The unit can be changed only until the first movement of the product, so that the history keeps its meaning. After that, another unit returns `409` with `UNIT_LOCKED`, also when the stock is 0. Repeating the current unit is accepted.
+
 ```sh
 # product.json: {"name":"Flour","sku":"FL-1","unit":"kg"}
 curl -i -b cookies.txt -H "Content-Type: application/json" -d @product.json http://localhost:3000/products
 curl -i -b cookies.txt http://localhost:3000/products
 curl -i -b cookies.txt http://localhost:3000/products/1
+curl -i -b cookies.txt -X PATCH -H "Content-Type: application/json" -d '{"name":"Wheat flour"}' http://localhost:3000/products/1
 ```
 
 A product in a response looks like this:
@@ -288,6 +294,7 @@ Errors have the format `{"error":{"code":"...","message":"..."}}`:
 | `404`  | `NOT_FOUND`                | The path, the employee or the product does not exist                       |
 | `409`  | `EMAIL_TAKEN`              | Another employee already has the email                                     |
 | `409`  | `SKU_TAKEN`                | Another product already has the SKU                                        |
+| `409`  | `UNIT_LOCKED`              | The unit of a product would change after its first movement                |
 | `409`  | `INSUFFICIENT_STOCK`       | A write-off is larger than the stock                                       |
 | `409`  | `STOCK_LIMIT_EXCEEDED`     | A receipt would take the stock above the maximum                           |
 | `409`  | `CANNOT_MODIFY_SELF`       | Admins cannot change their own role or status, or reset their own password |

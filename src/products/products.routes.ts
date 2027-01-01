@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { Router } from "express";
+import { z } from "zod";
 import type { AppDependencies } from "../app.ts";
 import { recheckAdmin, requireAdmin } from "../auth/require-admin.ts";
 import { getCurrentSessionToken } from "../auth/require-session.ts";
@@ -9,6 +10,7 @@ import { isUniqueConstraintError } from "../db/unique-constraint.ts";
 import { HttpError } from "../http/errors.ts";
 import { jsonBody, strictBodySchema, validateBody } from "../http/json-body.ts";
 import { handleMalformedId, parseId } from "../http/path-id.ts";
+import { hasMovements } from "../movements/has-movements.ts";
 import { fromThousandths } from "../movements/quantity.ts";
 import {
   getAllStockThousandths,
@@ -24,8 +26,24 @@ const createProductSchema = strictBodySchema({
   unit: unitSchema,
 });
 
+const updateProductSchema = createProductSchema
+  .partial()
+  .refine((changes) => Object.keys(changes).length > 0, {
+    error: "must have at least one field",
+    // A body with only unknown fields is not empty.
+    when: ({ issues }) => issues.length === 0,
+  });
+
+type ProductChanges = z.output<typeof updateProductSchema>;
+
+// Matches the same paths as "/products/:id", but without a parameter. Express
+// decodes a parameter before the handlers run, so staff would get 400 for "%zz".
+const PRODUCT_PATH = /^\/products\/[^/]+\/?$/i;
+
 export function createProductsRouter({ db }: AppDependencies): Router {
   const router = Router();
+  // Must stay first, before the body and the id are checked.
+  router.patch(PRODUCT_PATH, requireAdmin);
 
   router.post("/products", requireAdmin, jsonBody, (req, res) => {
     const details = validateBody(createProductSchema, req.body);
@@ -62,6 +80,24 @@ export function createProductsRouter({ db }: AppDependencies): Router {
     res.json(toProductResponse(product, getStockThousandths(db, product.id)));
   });
 
+  router.patch<{ id: string }>("/products/:id", jsonBody, (req, res) => {
+    const id = parseId(req.params.id);
+    const changes = validateBody(updateProductSchema, req.body);
+
+    // Immediate, so that no other process can write between the checks and the
+    // update.
+    const changed = db.transaction(
+      (tx) => {
+        recheckAdmin(tx, getCurrentSessionToken(res));
+        checkUnitChange(tx, id, changes.unit);
+        const product = updateProduct(tx, id, changes);
+        return toProductResponse(product, getStockThousandths(tx, id));
+      },
+      { behavior: "immediate" },
+    );
+    res.json(changed);
+  });
+
   router.use("/products", handleMalformedId);
 
   return router;
@@ -74,11 +110,57 @@ function insertProduct(
   try {
     return tx.insert(products).values(values).returning().get();
   } catch (error) {
-    // The SKU is the only unique column that a write sets.
-    throw isUniqueConstraintError(error)
-      ? new HttpError(409, "SKU_TAKEN", "SKU is already taken")
-      : error;
+    throw explainWriteError(error);
   }
+}
+
+/** Keeps the meaning of the recorded quantities. */
+function checkUnitChange(
+  tx: Pick<Database, "select">,
+  id: number,
+  unit: ProductChanges["unit"],
+): void {
+  if (unit === undefined) return;
+  const product = tx
+    .select({ unit: products.unit })
+    .from(products)
+    .where(eq(products.id, id))
+    .get();
+  if (!product) throw productNotFound();
+  if (unit !== product.unit && hasMovements(tx, id)) {
+    throw new HttpError(
+      409,
+      "UNIT_LOCKED",
+      "The unit cannot be changed after the first movement",
+    );
+  }
+}
+
+function updateProduct(
+  tx: Pick<Database, "update">,
+  id: number,
+  changes: ProductChanges,
+): Product {
+  let product: Product | undefined;
+  try {
+    product = tx
+      .update(products)
+      .set(changes)
+      .where(eq(products.id, id))
+      .returning()
+      .get();
+  } catch (error) {
+    throw explainWriteError(error);
+  }
+  if (!product) throw productNotFound();
+  return product;
+}
+
+function explainWriteError(error: unknown): unknown {
+  // The SKU is the only unique column that a write sets.
+  return isUniqueConstraintError(error)
+    ? new HttpError(409, "SKU_TAKEN", "SKU is already taken")
+    : error;
 }
 
 function productNotFound(): HttpError {

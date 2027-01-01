@@ -139,6 +139,16 @@ export function createProduct(
   return request(app).post("/products").set("Cookie", cookie).send(body);
 }
 
+/** Changes a product through the API. `cookie` is the session of an admin. */
+export function updateProduct(
+  app: Express,
+  cookie: string,
+  id: number | string,
+  body: object,
+): request.Test {
+  return request(app).patch(`/products/${id}`).set("Cookie", cookie).send(body);
+}
+
 /** Records a receipt through the API. `cookie` is the session of an employee. */
 export function recordReceipt(
   app: Express,
