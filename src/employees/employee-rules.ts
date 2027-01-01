@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hasLength } from "../text-length.ts";
 
 /** Spaces around a name are removed. */
 export const nameSchema = z
@@ -27,12 +28,3 @@ export const newPasswordSchema = z
 export const submittedPasswordSchema = z
   .string("must be a string")
   .refine(hasLength(1, 128), "must have 1 to 128 characters");
-
-// Counts Unicode code points. `length` counts UTF-16 code units, so it would
-// count some characters, such as emoji, twice.
-function hasLength(min: number, max: number): (value: string) => boolean {
-  return (value) => {
-    const { length } = Array.from(value);
-    return length >= min && length <= max;
-  };
-}

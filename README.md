@@ -1,6 +1,6 @@
 # Inventory API
 
-Inventory API for a small shop. It currently has a health check, login for employees, a change of the own password, endpoints for admins to create, view, change and deactivate employees and reset their passwords, and a command that creates the first admin. There are no inventory endpoints yet.
+Inventory API for a small shop. It currently has a health check, login for employees, a change of the own password, endpoints for admins to create, view, change and deactivate employees and reset their passwords, a command that creates the first admin, and endpoints to create and view products. Movements of products cannot be recorded yet, so the stock is always 0.
 
 Stack: Node.js, TypeScript, Express 5, Drizzle ORM and SQLite.
 
@@ -86,6 +86,9 @@ Every endpoint requires a session, except `GET /health` and `POST /auth/login`. 
 | `GET /employees/:id`          | admin         | none                                       | `200`, the employee                  |
 | `PATCH /employees/:id`        | admin         | any of `name`, `email`, `role`, `isActive` | `200`, the changed employee          |
 | `PUT /employees/:id/password` | admin         | `password`                                 | `204`                                |
+| `POST /products`              | admin         | `name`, `sku`, `unit`                      | `201`, the new product               |
+| `GET /products`               | authenticated | none                                       | `200`, an array of all products      |
+| `GET /products/:id`           | authenticated | none                                       | `200`, the product                   |
 
 `POST /auth/login` needs a JSON body and `Content-Type: application/json`. The letter case of the email does not matter. The session ends 7 days after login, and use does not extend it. Its token is only in the `HttpOnly` cookie `session`, never in the response body.
 
@@ -180,6 +183,39 @@ curl -i -b cookies.txt -X PUT -H "Content-Type: application/json" -d @password.j
 
 Delete `employee.json` and `password.json` afterwards. Both contain passwords.
 
+### Manage products
+
+Only an admin can create a product. Every employee can view products.
+
+`POST /products` needs a JSON body and `Content-Type: application/json`. An unknown field returns `400`. If the admin logs out, is deactivated or loses the role before the product is stored, the request returns `401` or `403` and creates nothing.
+
+- `name`: 1 to 200 characters. Spaces around it are removed. Several products can have the same name.
+- `sku`: 1 to 50 characters: Latin letters, digits, `-`, `_`, `.` and `/`. Spaces around it are removed, and it is stored in upper case. A SKU that another product has returns `409`, also in another letter case.
+- `unit`: `pcs`, `kg`, `l` or `m`.
+
+`GET /products` has no pagination. It is ordered by `id` and includes products with zero stock. An `id` in a path is a positive integer. Another format returns `400`, and an `id` that does not exist returns `404`.
+
+```sh
+# product.json: {"name":"Flour","sku":"FL-1","unit":"kg"}
+curl -i -b cookies.txt -H "Content-Type: application/json" -d @product.json http://localhost:3000/products
+curl -i -b cookies.txt http://localhost:3000/products
+curl -i -b cookies.txt http://localhost:3000/products/1
+```
+
+A product in a response looks like this:
+
+```json
+{
+  "id": 1,
+  "name": "Flour",
+  "sku": "FL-1",
+  "unit": "kg",
+  "isActive": true,
+  "stock": 0,
+  "createdAt": "2026-03-02T09:00:00.000Z"
+}
+```
+
 ### Errors
 
 Errors have the format `{"error":{"code":"...","message":"..."}}`:
@@ -193,8 +229,9 @@ Errors have the format `{"error":{"code":"...","message":"..."}}`:
 | `401`  | `INVALID_CREDENTIALS`      | Login failed. The reason is not given                                      |
 | `403`  | `ORIGIN_NOT_ALLOWED`       | The `Origin` header is not `ALLOWED_ORIGIN`                                |
 | `403`  | `FORBIDDEN`                | The role of the employee does not allow the action                         |
-| `404`  | `NOT_FOUND`                | The path or the employee does not exist                                    |
+| `404`  | `NOT_FOUND`                | The path, the employee or the product does not exist                       |
 | `409`  | `EMAIL_TAKEN`              | Another employee already has the email                                     |
+| `409`  | `SKU_TAKEN`                | Another product already has the SKU                                        |
 | `409`  | `CANNOT_MODIFY_SELF`       | Admins cannot change their own role or status, or reset their own password |
 | `413`  | `PAYLOAD_TOO_LARGE`        | The body is too large                                                      |
 | `415`  | `UNSUPPORTED_MEDIA_TYPE`   | The body is not `application/json`                                         |

@@ -13,6 +13,18 @@ export const employees = sqliteTable("employees", {
     .$defaultFn(() => new Date()),
 });
 
+export const products = sqliteTable("products", {
+  id: integer("id").primaryKey(),
+  name: text("name").notNull(),
+  // Always stored in upper case, so the constraint ignores the letter case.
+  sku: text("sku").notNull().unique(),
+  unit: text("unit", { enum: ["pcs", "kg", "l", "m"] }).notNull(),
+  isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+  createdAt: integer("created_at", { mode: "timestamp_ms" })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});
+
 export const sessions = sqliteTable("sessions", {
   // The SHA-256 hash of the token in hex. The token itself is never stored.
   tokenHash: text("token_hash").primaryKey(),

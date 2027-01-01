@@ -1,5 +1,5 @@
 import express, { type RequestHandler } from "express";
-import type { z } from "zod";
+import { z } from "zod";
 import { HttpError } from "./errors.ts";
 
 // Without `strict: false` the parser calls valid JSON such as `null` malformed.
@@ -14,6 +14,16 @@ export const jsonBody: RequestHandler = (req, res, next) => {
     next(error === undefined ? undefined : toHttpError(error));
   });
 };
+
+/** A schema for a JSON object that must not have any other fields. */
+export function strictBodySchema<Shape extends z.ZodRawShape>(shape: Shape) {
+  return z.strictObject(shape, {
+    error: (issue) =>
+      issue.code === "unrecognized_keys"
+        ? `has unknown fields: ${issue.keys.join(", ")}`
+        : "must be a JSON object",
+  });
+}
 
 /** Returns the validated body. The error names the fields but no values. */
 export function validateBody<Schema extends z.ZodType>(

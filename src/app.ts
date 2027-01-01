@@ -8,6 +8,7 @@ import type { Database } from "./db/database.ts";
 import { createEmployeesRouter } from "./employees/employees.routes.ts";
 import { healthRouter } from "./health/health.routes.ts";
 import { errorHandler, notFoundHandler } from "./http/errors.ts";
+import { createProductsRouter } from "./products/products.routes.ts";
 
 export interface AppDependencies {
   db: Database;
@@ -30,6 +31,7 @@ export function createApp(dependencies: AppDependencies): Express {
   app.use(healthRouter);
   app.use(createAuthRouter(dependencies));
   app.use(createEmployeesRouter(dependencies));
+  app.use(createProductsRouter(dependencies));
   app.use(notFoundHandler);
   app.use(errorHandler);
 

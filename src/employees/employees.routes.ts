@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { Router, type ErrorRequestHandler } from "express";
+import { Router } from "express";
 import { z } from "zod";
 import type { AppDependencies } from "../app.ts";
 import { recheckAdmin, requireAdmin } from "../auth/require-admin.ts";
@@ -8,7 +8,8 @@ import { deleteEmployeeSessions } from "../auth/sessions.ts";
 import type { Database } from "../db/database.ts";
 import { employees } from "../db/schema.ts";
 import { HttpError } from "../http/errors.ts";
-import { jsonBody, validateBody } from "../http/json-body.ts";
+import { jsonBody, strictBodySchema, validateBody } from "../http/json-body.ts";
+import { handleMalformedId, parseId } from "../http/path-id.ts";
 import {
   emailSchema,
   nameSchema,
@@ -32,21 +33,12 @@ const createEmployeeSchema = z.object(
   "must be a JSON object",
 );
 
-const updateEmployeeSchema = z
-  .strictObject(
-    {
-      name: nameSchema,
-      email: emailSchema,
-      role: roleSchema,
-      isActive: z.boolean("must be true or false"),
-    },
-    {
-      error: (issue) =>
-        issue.code === "unrecognized_keys"
-          ? `has unknown fields: ${issue.keys.join(", ")}`
-          : "must be a JSON object",
-    },
-  )
+const updateEmployeeSchema = strictBodySchema({
+  name: nameSchema,
+  email: emailSchema,
+  role: roleSchema,
+  isActive: z.boolean("must be true or false"),
+})
   .partial()
   .refine((changes) => Object.keys(changes).length > 0, {
     error: "must have at least one field",
@@ -212,25 +204,4 @@ function explainWriteError(error: unknown): unknown {
 
 function employeeNotFound(): HttpError {
   return new HttpError(404, "NOT_FOUND", "Employee not found");
-}
-
-function parseId(value: string): number {
-  const id = Number(value);
-  if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(id)) {
-    throw invalidId();
-  }
-  return id;
-}
-
-// Express fails to decode an id such as "%zz" before the route handler runs.
-const handleMalformedId: ErrorRequestHandler = (error, _req, _res, next) => {
-  next(error instanceof URIError ? invalidId() : error);
-};
-
-function invalidId(): HttpError {
-  return new HttpError(
-    400,
-    "VALIDATION_ERROR",
-    "id must be a positive integer",
-  );
 }

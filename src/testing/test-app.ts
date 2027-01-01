@@ -126,3 +126,15 @@ export async function createTestShop(overrides: Overrides = {}) {
   const staffCookie = await logIn(app, { email: staffInput.email });
   return { app, db, adminCookie, staffCookie };
 }
+
+/** The input for a product that is counted in kilograms. */
+export const productInput = { name: "Flour", sku: "FL-1", unit: "kg" };
+
+/** Creates a product through the API. `cookie` is the session of an admin. */
+export function createProduct(
+  app: Express,
+  cookie: string,
+  body: object = productInput,
+): request.Test {
+  return request(app).post("/products").set("Cookie", cookie).send(body);
+}
