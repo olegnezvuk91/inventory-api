@@ -172,3 +172,16 @@ export function getMovements(
     .get(`/products/${productId}/movements${query}`)
     .set("Cookie", cookie);
 }
+
+/** Records a write-off through the API. `cookie` is the session of an employee. */
+export function recordWriteOff(
+  app: Express,
+  cookie: string,
+  productId: number | string,
+  body: object,
+): request.Test {
+  return request(app)
+    .post(`/products/${productId}/write-offs`)
+    .set("Cookie", cookie)
+    .send(body);
+}

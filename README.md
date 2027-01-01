@@ -1,6 +1,6 @@
 # Inventory API
 
-Inventory API for a small shop. It currently has a health check, login for employees, a change of the own password, endpoints for admins to create, view, change and deactivate employees and reset their passwords, a command that creates the first admin, and endpoints to create and view products, to record receipts and to view the movements of a product. Write-offs cannot be recorded yet.
+Inventory API for a small shop. It currently has a health check, login for employees, a change of the own password, endpoints for admins to create, view, change and deactivate employees and reset their passwords, a command that creates the first admin, and endpoints to create and view products, to record receipts and write-offs and to view the movements of a product.
 
 Stack: Node.js, TypeScript, Express 5, Drizzle ORM and SQLite.
 
@@ -74,23 +74,24 @@ You can run the command again at any time to create another admin, for example i
 
 Every endpoint requires a session, except `GET /health` and `POST /auth/login`. An unknown path returns `401` without a session and `404` with one.
 
-| Method and path               | Access        | Input                                      | Success                              |
-| ----------------------------- | ------------- | ------------------------------------------ | ------------------------------------ |
-| `GET /health`                 | public        | none                                       | `200`, `{"status":"ok"}`             |
-| `POST /auth/login`            | public        | `email`, `password`                        | `200`, the employee, session cookie  |
-| `GET /auth/me`                | authenticated | none                                       | `200`, the logged-in employee        |
-| `POST /auth/logout`           | authenticated | none                                       | `204`, the session cookie is cleared |
-| `PUT /auth/password`          | authenticated | `currentPassword`, `newPassword`           | `204`                                |
-| `POST /employees`             | admin         | `name`, `email`, `role`, `password`        | `201`, the new employee              |
-| `GET /employees`              | admin         | none                                       | `200`, an array of all employees     |
-| `GET /employees/:id`          | admin         | none                                       | `200`, the employee                  |
-| `PATCH /employees/:id`        | admin         | any of `name`, `email`, `role`, `isActive` | `200`, the changed employee          |
-| `PUT /employees/:id/password` | admin         | `password`                                 | `204`                                |
-| `POST /products`              | admin         | `name`, `sku`, `unit`                      | `201`, the new product               |
-| `GET /products`               | authenticated | none                                       | `200`, an array of all products      |
-| `GET /products/:id`           | authenticated | none                                       | `200`, the product                   |
-| `POST /products/:id/receipts` | authenticated | `quantity`, optional `note`                | `201`, the new movement              |
-| `GET /products/:id/movements` | authenticated | query: optional `limit`, `before`          | `200`, an array of movements         |
+| Method and path                 | Access        | Input                                      | Success                              |
+| ------------------------------- | ------------- | ------------------------------------------ | ------------------------------------ |
+| `GET /health`                   | public        | none                                       | `200`, `{"status":"ok"}`             |
+| `POST /auth/login`              | public        | `email`, `password`                        | `200`, the employee, session cookie  |
+| `GET /auth/me`                  | authenticated | none                                       | `200`, the logged-in employee        |
+| `POST /auth/logout`             | authenticated | none                                       | `204`, the session cookie is cleared |
+| `PUT /auth/password`            | authenticated | `currentPassword`, `newPassword`           | `204`                                |
+| `POST /employees`               | admin         | `name`, `email`, `role`, `password`        | `201`, the new employee              |
+| `GET /employees`                | admin         | none                                       | `200`, an array of all employees     |
+| `GET /employees/:id`            | admin         | none                                       | `200`, the employee                  |
+| `PATCH /employees/:id`          | admin         | any of `name`, `email`, `role`, `isActive` | `200`, the changed employee          |
+| `PUT /employees/:id/password`   | admin         | `password`                                 | `204`                                |
+| `POST /products`                | admin         | `name`, `sku`, `unit`                      | `201`, the new product               |
+| `GET /products`                 | authenticated | none                                       | `200`, an array of all products      |
+| `GET /products/:id`             | authenticated | none                                       | `200`, the product                   |
+| `POST /products/:id/receipts`   | authenticated | `quantity`, optional `note`                | `201`, the new movement              |
+| `POST /products/:id/write-offs` | authenticated | `quantity`, optional `note`                | `201`, the new movement              |
+| `GET /products/:id/movements`   | authenticated | query: optional `limit`, `before`          | `200`, an array of movements         |
 
 `POST /auth/login` needs a JSON body and `Content-Type: application/json`. The letter case of the email does not matter. The session ends 7 days after login, and use does not extend it. Its token is only in the `HttpOnly` cookie `session`, never in the response body.
 
@@ -218,23 +219,29 @@ A product in a response looks like this:
 }
 ```
 
-### Record receipts
+### Record receipts and write-offs
 
-Every employee can record a receipt when a product enters the warehouse. The stock of a product is the sum of its movements. A movement cannot be changed or deleted.
+Every employee can record a receipt when a product enters the warehouse, and a write-off when it leaves for any reason, including a sale. The stock of a product is the sum of its receipts minus the sum of its write-offs. A movement cannot be changed or deleted.
 
-`POST /products/:id/receipts` needs a JSON body and `Content-Type: application/json`. An unknown field returns `400`. The server sets the time and the employee. If the employee logs out or is deactivated before the receipt is stored, the request returns `401` and records nothing.
+`POST /products/:id/receipts` and `POST /products/:id/write-offs` have the same input. They need a JSON body and `Content-Type: application/json`. An unknown field returns `400`. The server sets the time and the employee. If the employee logs out or is deactivated before the movement is stored, the request returns `401` and records nothing.
 
 - `quantity`: a number greater than 0 and at most 1,000,000, in the unit of the product. It has at most 3 decimal places for `kg`, `l` and `m`, and none for `pcs`. Another number returns `400` and is never rounded. The check applies to the number after JSON parsing, so digits beyond the precision of a JavaScript number are not detected.
 - `note`: optional, at most 500 characters. Spaces around it are removed. A missing, `null` or empty note is `null` in the response.
 
-Repeating a request can record the same movement twice. If the response was lost, check the history of the product before you send the request again: the newest movements show whether yours is there, with its quantity, note, time and employee.
+The stock is never negative. A write-off that is larger than the stock returns `409` with `INSUFFICIENT_STOCK` and records nothing. The message contains the current stock and the unit.
+
+To correct a mistake, record an opposite movement with a note: a write-off for a wrong receipt, a receipt for a wrong write-off. Both stay in the history. A wrong receipt cannot be fully corrected if part of it has already been written off.
+
+Repeating a request can record the same movement twice. If the response was lost, check the history of the product before you send the request again: the newest movements show whether yours is there, with its quantity, note, time and employee. Correct a duplicate like any other mistake.
 
 ```sh
 # receipt.json: {"quantity":12.5,"note":"Initial stock"}
 curl -i -b cookies.txt -H "Content-Type: application/json" -d @receipt.json http://localhost:3000/products/1/receipts
+# write-off.json: {"quantity":0.5,"note":"Sale"}
+curl -i -b cookies.txt -H "Content-Type: application/json" -d @write-off.json http://localhost:3000/products/1/write-offs
 ```
 
-A movement in a response looks like this:
+A movement in a response looks like this. The `type` is `receipt` or `write_off`, and the `quantity` is always positive:
 
 ```json
 {
@@ -279,6 +286,7 @@ Errors have the format `{"error":{"code":"...","message":"..."}}`:
 | `404`  | `NOT_FOUND`                | The path, the employee or the product does not exist                       |
 | `409`  | `EMAIL_TAKEN`              | Another employee already has the email                                     |
 | `409`  | `SKU_TAKEN`                | Another product already has the SKU                                        |
+| `409`  | `INSUFFICIENT_STOCK`       | A write-off is larger than the stock                                       |
 | `409`  | `CANNOT_MODIFY_SELF`       | Admins cannot change their own role or status, or reset their own password |
 | `413`  | `PAYLOAD_TOO_LARGE`        | The body is too large                                                      |
 | `415`  | `UNSUPPORTED_MEDIA_TYPE`   | The body is not `application/json`                                         |

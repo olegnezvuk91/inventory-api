@@ -32,7 +32,7 @@ export const movements = sqliteTable(
     productId: integer("product_id")
       .notNull()
       .references(() => products.id),
-    type: text("type", { enum: ["receipt"] }).notNull(),
+    type: text("type", { enum: ["receipt", "write_off"] }).notNull(),
     // Always positive. The type gives the direction.
     quantityThousandths: integer("quantity_thousandths").notNull(),
     note: text("note"),

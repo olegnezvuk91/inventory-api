@@ -1,5 +1,5 @@
 import { and, desc, eq, lt } from "drizzle-orm";
-import { Router } from "express";
+import { Router, type RequestHandler } from "express";
 import type { AppDependencies } from "../app.ts";
 import {
   getCurrentSessionToken,
@@ -14,6 +14,10 @@ import { handleMalformedId, parseId } from "../http/path-id.ts";
 import { parseHistoryPage } from "./history-page.ts";
 import { noteSchema, quantitySchema } from "./movement-rules.ts";
 import { fromThousandths, isWholeQuantity } from "./quantity.ts";
+import { getStockThousandths } from "./stock.ts";
+
+type Movement = typeof movements.$inferSelect;
+type Unit = (typeof products.$inferSelect)["unit"];
 
 const recordMovementSchema = strictBodySchema({
   quantity: quantitySchema,
@@ -23,39 +27,15 @@ const recordMovementSchema = strictBodySchema({
 export function createMovementsRouter({ db }: AppDependencies): Router {
   const router = Router();
 
-  router.post<{ id: string }>(
+  router.post(
     "/products/:id/receipts",
     jsonBody,
-    (req, res) => {
-      const productId = parseId(req.params.id);
-      const { quantity: quantityThousandths, note } = validateBody(
-        recordMovementSchema,
-        req.body,
-      );
-
-      // Immediate, so that no other process can write between the checks and the
-      // insert.
-      const receipt = db.transaction(
-        (tx) => {
-          const employee = recheckSession(tx, getCurrentSessionToken(res));
-          checkProductAndQuantity(tx, productId, quantityThousandths);
-          const movement = tx
-            .insert(movements)
-            .values({
-              productId,
-              type: "receipt",
-              quantityThousandths,
-              note,
-              employeeId: employee.id,
-            })
-            .returning()
-            .get();
-          return toMovementResponse(movement, employee);
-        },
-        { behavior: "immediate" },
-      );
-      res.status(201).json(receipt);
-    },
+    recordMovement(db, "receipt"),
+  );
+  router.post(
+    "/products/:id/write-offs",
+    jsonBody,
+    recordMovement(db, "write_off"),
   );
 
   router.get("/products/:id/movements", (req, res) => {
@@ -91,18 +71,71 @@ export function createMovementsRouter({ db }: AppDependencies): Router {
   return router;
 }
 
-// The unit of the product can change until its first movement.
-function checkProductAndQuantity(
-  tx: Pick<Database, "select">,
-  productId: number,
-  quantityThousandths: number,
-): void {
-  const { unit } = requireProduct(tx, productId);
+function recordMovement(
+  db: Database,
+  type: Movement["type"],
+): RequestHandler<{ id: string }> {
+  return (req, res) => {
+    const productId = parseId(req.params.id);
+    const { quantity: quantityThousandths, note } = validateBody(
+      recordMovementSchema,
+      req.body,
+    );
+
+    // Immediate, so that no other process can write between the checks and the
+    // insert.
+    const recorded = db.transaction(
+      (tx) => {
+        const employee = recheckSession(tx, getCurrentSessionToken(res));
+        // The unit can change until the first movement of the product.
+        const { unit } = requireProduct(tx, productId);
+        checkFitsUnit(quantityThousandths, unit);
+        if (type === "write_off") {
+          checkStockCovers(
+            quantityThousandths,
+            getStockThousandths(tx, productId),
+            unit,
+          );
+        }
+        const movement = tx
+          .insert(movements)
+          .values({
+            productId,
+            type,
+            quantityThousandths,
+            note,
+            employeeId: employee.id,
+          })
+          .returning()
+          .get();
+        return toMovementResponse(movement, employee);
+      },
+      { behavior: "immediate" },
+    );
+    res.status(201).json(recorded);
+  };
+}
+
+function checkFitsUnit(quantityThousandths: number, unit: Unit): void {
   if (unit === "pcs" && !isWholeQuantity(quantityThousandths)) {
     throw new HttpError(
       400,
       "VALIDATION_ERROR",
       "quantity must be a whole number for a product in pcs",
+    );
+  }
+}
+
+function checkStockCovers(
+  quantityThousandths: number,
+  stockThousandths: number,
+  unit: Unit,
+): void {
+  if (quantityThousandths > stockThousandths) {
+    throw new HttpError(
+      409,
+      "INSUFFICIENT_STOCK",
+      `The write-off is larger than the stock: ${fromThousandths(stockThousandths)} ${unit}`,
     );
   }
 }
@@ -120,7 +153,7 @@ function requireProduct(db: Pick<Database, "select">, productId: number) {
 
 /** Lists every field on purpose: a new column must not appear in responses. */
 function toMovementResponse(
-  movement: typeof movements.$inferSelect,
+  movement: Movement,
   employee: Pick<Employee, "id" | "name">,
 ) {
   return {

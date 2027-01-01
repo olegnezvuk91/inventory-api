@@ -3,7 +3,12 @@ import type { Database } from "../db/database.ts";
 import { movements } from "../db/schema.ts";
 
 // The stock is not stored, see ADR-0003. SQLite sums the integers exactly.
-const sumThousandths = sql<number>`coalesce(sum(${movements.quantityThousandths}), 0)`;
+const sumThousandths = sql<number>`coalesce(sum(
+  case ${movements.type}
+    when 'receipt' then ${movements.quantityThousandths}
+    when 'write_off' then -${movements.quantityThousandths}
+  end
+), 0)`;
 
 /** The stock of one product in thousandths of its unit. */
 export function getStockThousandths(
