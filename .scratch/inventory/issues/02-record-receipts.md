@@ -1,6 +1,6 @@
 # 02: Record receipts
 
-Status: ready-for-agent
+Status: done
 
 **Spec:** [Inventory](../spec.md)
 
@@ -18,36 +18,36 @@ The movements feature owns the calculation of the stock. The dependency goes onl
 
 ### Record a receipt
 
-- [ ] `POST /products/:id/receipts` by an admin or staff returns `201` with exactly `id`, `type`, `quantity`, `note`, `createdAt` and `employee` with `id` and `name`. The type is `receipt`. The response has no email and no new stock.
-- [ ] The employee is the one from the session, and the time is set by the server.
-- [ ] `GET /products` and `GET /products/:id` show the new stock. The stock of other products does not change.
-- [ ] An unknown product returns `404`, and an invalid `id` returns `400`.
-- [ ] Unknown fields, including `createdAt`, `employee` and `unit`, return `400`, and the stock does not change.
+- [x] `POST /products/:id/receipts` by an admin or staff returns `201` with exactly `id`, `type`, `quantity`, `note`, `createdAt` and `employee` with `id` and `name`. The type is `receipt`. The response has no email and no new stock.
+- [x] The employee is the one from the session, and the time is set by the server.
+- [x] `GET /products` and `GET /products/:id` show the new stock. The stock of other products does not change.
+- [x] An unknown product returns `404`, and an invalid `id` returns `400`.
+- [x] Unknown fields, including `createdAt`, `employee` and `unit`, return `400`, and the stock does not change.
 
 ### Quantity
 
-- [ ] 0, negative numbers, strings, a missing quantity and more than 1,000,000 return `400`.
-- [ ] For `kg`, `l` and `m`, more than 3 decimal places return `400` and are never rounded. `0.001`, `1.001`, `999999.999` and `1000000` are accepted for `kg` and returned unchanged.
-- [ ] For `pcs`, a fraction returns `400`, and a whole number is accepted.
-- [ ] Receipts of `0.1` and `0.2` give a stock of exactly `0.3`.
-- [ ] The precision rule applies to the number after JSON parsing. There is no custom JSON parser.
-- [ ] Code review confirms that quantities are stored, summed and compared only as integer thousandths, with an internal name that says so, for example `quantityThousandths`.
+- [x] 0, negative numbers, strings, a missing quantity and more than 1,000,000 return `400`.
+- [x] For `kg`, `l` and `m`, more than 3 decimal places return `400` and are never rounded. `0.001`, `1.001`, `999999.999` and `1000000` are accepted for `kg` and returned unchanged.
+- [x] For `pcs`, a fraction returns `400`, and a whole number is accepted.
+- [x] Receipts of `0.1` and `0.2` give a stock of exactly `0.3`.
+- [x] The precision rule applies to the number after JSON parsing. There is no custom JSON parser.
+- [x] Code review confirms that quantities are stored, summed and compared only as integer thousandths, with an internal name that says so, for example `quantityThousandths`.
 
 ### Note
 
-- [ ] Spaces around the note are removed. 500 characters are accepted and 501 return `400`, counted after that.
-- [ ] A missing, `null`, empty or blank note is returned as `null`.
+- [x] Spaces around the note are removed. 500 characters are accepted and 501 return `400`, counted after that.
+- [x] A missing, `null`, empty or blank note is returned as `null`.
 
 ### Access and simultaneous requests
 
-- [ ] Without a session, the endpoint returns `401`.
-- [ ] If the employee logs out or is deactivated while the body arrives, the request returns `401`, and nothing is recorded.
-- [ ] Code review confirms that one `immediate` transaction reads the session again, checks the product and that the quantity fits its current unit, and writes.
-- [ ] There is no endpoint that changes or deletes a movement.
+- [x] Without a session, the endpoint returns `401`.
+- [x] If the employee logs out or is deactivated while the body arrives, the request returns `401`, and nothing is recorded.
+- [x] Code review confirms that one `immediate` transaction reads the session again, checks the product and that the quantity fits its current unit, and writes.
+- [x] There is no endpoint that changes or deletes a movement.
 
 ### Documentation
 
-- [ ] The README describes the endpoint and the rules for the quantity and the note. It warns that repeating a request after a lost response can record the movement twice.
+- [x] The README describes the endpoint and the rules for the quantity and the note. It warns that repeating a request after a lost response can record the movement twice.
 
 ## Manual API checks
 
