@@ -1,6 +1,6 @@
 # 05: Limit the maximum stock
 
-Status: ready-for-agent
+Status: done
 
 **Spec:** [Inventory](../spec.md)
 
@@ -16,12 +16,12 @@ The stock of one product is at most 10^12 units (10^15 thousandths), so that it 
 
 The tests start from a product in `kg` with 999,999 receipts of 1,000,000, so with a stock of 999,999,000,000. They insert these receipts directly into the test database in bulk. The inserted receipts satisfy the schema and all movement rules, including the maximum quantity of one receipt. All checks go through HTTP.
 
-- [ ] A receipt of `1000000` is accepted, and the stock is exactly `1000000000000`.
-- [ ] At the maximum, a receipt of `0.001` returns `409` with `STOCK_LIMIT_EXCEEDED`. Neither the stock nor the history changes.
-- [ ] After a write-off of `0.001` from the maximum, the stock is exactly `999999999999.999`. Then a receipt of `0.002` is rejected as a whole, and a receipt of `0.001` is accepted.
-- [ ] While the body of one receipt arrives, another one is recorded, and together they would take the stock above the maximum. The first to be recorded succeeds, and the later one returns `STOCK_LIMIT_EXCEEDED`.
-- [ ] Code review confirms that the check is in the same `immediate` transaction as the write and compares integer thousandths.
-- [ ] The README describes the maximum and `STOCK_LIMIT_EXCEEDED`.
+- [x] A receipt of `1000000` is accepted, and the stock is exactly `1000000000000`.
+- [x] At the maximum, a receipt of `0.001` returns `409` with `STOCK_LIMIT_EXCEEDED`. Neither the stock nor the history changes.
+- [x] After a write-off of `0.001` from the maximum, the stock is exactly `999999999999.999`. Then a receipt of `0.002` is rejected as a whole, and a receipt of `0.001` is accepted.
+- [x] While the body of one receipt arrives, another one is recorded, and together they would take the stock above the maximum. The first to be recorded succeeds, and the later one returns `STOCK_LIMIT_EXCEEDED`.
+- [x] Code review confirms that the check is in the same `immediate` transaction as the write and compares integer thousandths.
+- [x] The README describes the maximum and `STOCK_LIMIT_EXCEEDED`.
 
 ## Manual API checks
 
