@@ -1,6 +1,6 @@
 # 04: Record write-offs
 
-Status: ready-for-agent
+Status: done
 
 **Spec:** [Inventory](../spec.md)
 
@@ -16,23 +16,23 @@ Every employee can record a write-off when a product leaves the warehouse for an
 
 ### Record a write-off
 
-- [ ] `POST /products/:id/write-offs` by an admin or staff returns `201` with exactly the fields of a movement and the type `write_off`. The quantity is positive. The response has no new stock.
-- [ ] The stock shrinks by the quantity, and the history contains the same movement.
-- [ ] The rules for the quantity, the note, unknown fields, an unknown product and an invalid `id` are the same as for a receipt.
-- [ ] The whole stock can be written off, and the stock is then exactly 0. Receipts of `0.1` and `0.2` followed by a write-off of `0.3` give a stock of exactly 0.
-- [ ] A write-off larger than the stock, also by `0.001` or for a product without movements, returns `409` with `INSUFFICIENT_STOCK`. The message contains the current stock and the unit. Neither the stock nor the history changes.
-- [ ] A mistaken movement can be corrected with an opposite movement and a note. Both stay in the history.
+- [x] `POST /products/:id/write-offs` by an admin or staff returns `201` with exactly the fields of a movement and the type `write_off`. The quantity is positive. The response has no new stock.
+- [x] The stock shrinks by the quantity, and the history contains the same movement.
+- [x] The rules for the quantity, the note, unknown fields, an unknown product and an invalid `id` are the same as for a receipt.
+- [x] The whole stock can be written off, and the stock is then exactly 0. Receipts of `0.1` and `0.2` followed by a write-off of `0.3` give a stock of exactly 0.
+- [x] A write-off larger than the stock, also by `0.001` or for a product without movements, returns `409` with `INSUFFICIENT_STOCK`. The message contains the current stock and the unit. Neither the stock nor the history changes.
+- [x] A mistaken movement can be corrected with an opposite movement and a note. Both stay in the history.
 
 ### Access and simultaneous requests
 
-- [ ] Without a session, the endpoint returns `401`.
-- [ ] While the body of one write-off arrives, another one is recorded, and together they are larger than the stock. The first to be recorded succeeds, the later one returns `INSUFFICIENT_STOCK`, and the stock is not negative.
-- [ ] If the employee logs out or is deactivated while the body arrives, the request returns `401`, and nothing is recorded.
-- [ ] Code review confirms that one `immediate` transaction reads the session again, checks the product, the quantity and the stock, and writes.
+- [x] Without a session, the endpoint returns `401`.
+- [x] While the body of one write-off arrives, another one is recorded, and together they are larger than the stock. The first to be recorded succeeds, the later one returns `INSUFFICIENT_STOCK`, and the stock is not negative.
+- [x] If the employee logs out or is deactivated while the body arrives, the request returns `401`, and nothing is recorded.
+- [x] Code review confirms that one `immediate` transaction reads the session again, checks the product, the quantity and the stock, and writes.
 
 ### Documentation
 
-- [ ] The README describes the endpoint and `INSUFFICIENT_STOCK`, and explains how to correct a mistake or a duplicate with an opposite movement.
+- [x] The README describes the endpoint and `INSUFFICIENT_STOCK`, and explains how to correct a mistake or a duplicate with an opposite movement.
 
 ## Manual API checks
 
