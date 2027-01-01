@@ -82,3 +82,16 @@ export function createEmployee(
 ): request.Test {
   return request(app).post("/employees").set("Cookie", cookie).send(body);
 }
+
+/** Changes an employee through the API. `cookie` is the session of an admin. */
+export function updateEmployee(
+  app: Express,
+  cookie: string,
+  id: number | string,
+  body: object,
+): request.Test {
+  return request(app)
+    .patch(`/employees/${id}`)
+    .set("Cookie", cookie)
+    .send(body);
+}

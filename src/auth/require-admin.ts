@@ -13,15 +13,17 @@ export const requireAdmin: RequestHandler = (_req, res, next) => {
 
 /**
  * Reads the session, the status and the role again. Call it in the transaction
- * that writes: they can change after `requireAdmin`, for example during hashing.
+ * that writes: they can change after `requireAdmin`, for example during hashing
+ * or while the body arrives. Returns the current admin.
  */
 export function recheckAdmin(
   tx: Pick<Database, "select">,
   sessionToken: string,
-): void {
+): Employee {
   const employee = findSessionEmployee(tx, sessionToken);
   if (!employee) throw unauthenticated();
   checkIsAdmin(employee);
+  return employee;
 }
 
 function checkIsAdmin(employee: Employee): void {

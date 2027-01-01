@@ -10,35 +10,48 @@ export const SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 /**
  * Creates a session and returns its token, which is not stored anywhere. In the
  * same transaction it deletes the session that the client had before, whoever
- * it belongs to, and all expired sessions.
+ * it belongs to, and all expired sessions. If the employee is not active
+ * anymore, it changes nothing and returns `undefined`.
  */
 export function createSession(
   db: Database,
   employeeId: number,
   previousToken: string | undefined,
-): string {
+): string | undefined {
   const token = randomBytes(TOKEN_BYTES).toString("base64url");
   const now = Date.now();
-  db.transaction((tx) => {
-    tx.delete(sessions)
-      .where(
-        or(
-          lte(sessions.expiresAt, new Date(now)),
-          previousToken === undefined
-            ? undefined
-            : eq(sessions.tokenHash, hashToken(previousToken)),
-        ),
-      )
-      .run();
-    tx.insert(sessions)
-      .values({
-        tokenHash: hashToken(token),
-        employeeId,
-        expiresAt: new Date(now + SESSION_DURATION_MS),
-      })
-      .run();
-  });
-  return token;
+  // Immediate, so that no other process can write between the check and the
+  // insert.
+  return db.transaction(
+    (tx) => {
+      const employee = tx
+        .select({ isActive: employees.isActive })
+        .from(employees)
+        .where(eq(employees.id, employeeId))
+        .get();
+      if (!employee?.isActive) return undefined;
+
+      tx.delete(sessions)
+        .where(
+          or(
+            lte(sessions.expiresAt, new Date(now)),
+            previousToken === undefined
+              ? undefined
+              : eq(sessions.tokenHash, hashToken(previousToken)),
+          ),
+        )
+        .run();
+      tx.insert(sessions)
+        .values({
+          tokenHash: hashToken(token),
+          employeeId,
+          expiresAt: new Date(now + SESSION_DURATION_MS),
+        })
+        .run();
+      return token;
+    },
+    { behavior: "immediate" },
+  );
 }
 
 /** Returns the employee if the session has not expired and they are active. */
@@ -64,6 +77,14 @@ export function deleteSession(db: Database, token: string): void {
   db.delete(sessions)
     .where(eq(sessions.tokenHash, hashToken(token)))
     .run();
+}
+
+/** Ends every session of the employee. */
+export function deleteEmployeeSessions(
+  tx: Pick<Database, "delete">,
+  employeeId: number,
+): void {
+  tx.delete(sessions).where(eq(sessions.employeeId, employeeId)).run();
 }
 
 function hashToken(token: string): string {

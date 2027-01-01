@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { AppDependencies } from "../app.ts";
 import { recheckAdmin, requireAdmin } from "../auth/require-admin.ts";
 import { getCurrentSessionToken } from "../auth/require-session.ts";
+import { deleteEmployeeSessions } from "../auth/sessions.ts";
 import type { Database } from "../db/database.ts";
 import { employees } from "../db/schema.ts";
 import { HttpError } from "../http/errors.ts";
@@ -30,6 +31,30 @@ const createEmployeeSchema = z.object(
   },
   "must be a JSON object",
 );
+
+const updateEmployeeSchema = z
+  .strictObject(
+    {
+      name: nameSchema,
+      email: emailSchema,
+      role: roleSchema,
+      isActive: z.boolean("must be true or false"),
+    },
+    {
+      error: (issue) =>
+        issue.code === "unrecognized_keys"
+          ? `has unknown fields: ${issue.keys.join(", ")}`
+          : "must be a JSON object",
+    },
+  )
+  .partial()
+  .refine((changes) => Object.keys(changes).length > 0, {
+    error: "must have at least one field",
+    // A body with only unknown fields is not empty.
+    when: ({ issues }) => issues.length === 0,
+  });
+
+type EmployeeChanges = z.output<typeof updateEmployeeSchema>;
 
 export function createEmployeesRouter({
   db,
@@ -73,9 +98,26 @@ export function createEmployeesRouter({
       .from(employees)
       .where(eq(employees.id, parseId(req.params.id)))
       .get();
-    if (!employee) {
-      throw new HttpError(404, "NOT_FOUND", "Employee not found");
-    }
+    if (!employee) throw employeeNotFound();
+    res.json(toEmployeeResponse(employee));
+  });
+
+  router.patch<{ id: string }>("/employees/:id", jsonBody, (req, res) => {
+    const id = parseId(req.params.id);
+    const changes = validateBody(updateEmployeeSchema, req.body);
+
+    // Immediate, so that no other process can write between the checks and the
+    // update.
+    const employee = db.transaction(
+      (tx) => {
+        const admin = recheckAdmin(tx, getCurrentSessionToken(res));
+        if (admin.id === id) checkKeepsRoleAndStatus(admin, changes);
+        const updated = updateEmployee(tx, id, changes);
+        if (!updated.isActive) deleteEmployeeSessions(tx, id);
+        return updated;
+      },
+      { behavior: "immediate" },
+    );
     res.json(toEmployeeResponse(employee));
   });
 
@@ -91,11 +133,52 @@ function insertEmployee(
   try {
     return tx.insert(employees).values(values).returning(employeeColumns).get();
   } catch (error) {
-    if (isEmailTakenError(error)) {
-      throw new HttpError(409, "EMAIL_TAKEN", "Email is already taken");
-    }
-    throw error;
+    throw explainWriteError(error);
   }
+}
+
+// Guarantees that at least one active admin always remains.
+function checkKeepsRoleAndStatus(
+  admin: Employee,
+  { role = admin.role, isActive = admin.isActive }: EmployeeChanges,
+): void {
+  if (role !== admin.role || isActive !== admin.isActive) {
+    throw new HttpError(
+      409,
+      "CANNOT_MODIFY_SELF",
+      "You cannot change your own role or status",
+    );
+  }
+}
+
+function updateEmployee(
+  tx: Pick<Database, "update">,
+  id: number,
+  changes: EmployeeChanges,
+): Employee {
+  let employee: Employee | undefined;
+  try {
+    employee = tx
+      .update(employees)
+      .set(changes)
+      .where(eq(employees.id, id))
+      .returning(employeeColumns)
+      .get();
+  } catch (error) {
+    throw explainWriteError(error);
+  }
+  if (!employee) throw employeeNotFound();
+  return employee;
+}
+
+function explainWriteError(error: unknown): unknown {
+  return isEmailTakenError(error)
+    ? new HttpError(409, "EMAIL_TAKEN", "Email is already taken")
+    : error;
+}
+
+function employeeNotFound(): HttpError {
+  return new HttpError(404, "NOT_FOUND", "Employee not found");
 }
 
 function parseId(value: string): number {

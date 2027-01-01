@@ -1,6 +1,6 @@
 # Inventory API
 
-Inventory API for a small shop. It currently has a health check, login for employees, endpoints for admins to create and view employees, and a command that creates the first admin. There are no inventory endpoints yet.
+Inventory API for a small shop. It currently has a health check, login for employees, endpoints for admins to create, view, change and deactivate employees, and a command that creates the first admin. There are no inventory endpoints yet.
 
 Stack: Node.js, TypeScript, Express 5, Drizzle ORM and SQLite.
 
@@ -74,15 +74,16 @@ You can run the command again at any time to create another admin, for example i
 
 Every endpoint requires a session, except `GET /health` and `POST /auth/login`. An unknown path returns `401` without a session and `404` with one.
 
-| Method and path      | Access        | Input                               | Success                              |
-| -------------------- | ------------- | ----------------------------------- | ------------------------------------ |
-| `GET /health`        | public        | none                                | `200`, `{"status":"ok"}`             |
-| `POST /auth/login`   | public        | `email`, `password`                 | `200`, the employee, session cookie  |
-| `GET /auth/me`       | authenticated | none                                | `200`, the logged-in employee        |
-| `POST /auth/logout`  | authenticated | none                                | `204`, the session cookie is cleared |
-| `POST /employees`    | admin         | `name`, `email`, `role`, `password` | `201`, the new employee              |
-| `GET /employees`     | admin         | none                                | `200`, an array of all employees     |
-| `GET /employees/:id` | admin         | none                                | `200`, the employee                  |
+| Method and path        | Access        | Input                                      | Success                              |
+| ---------------------- | ------------- | ------------------------------------------ | ------------------------------------ |
+| `GET /health`          | public        | none                                       | `200`, `{"status":"ok"}`             |
+| `POST /auth/login`     | public        | `email`, `password`                        | `200`, the employee, session cookie  |
+| `GET /auth/me`         | authenticated | none                                       | `200`, the logged-in employee        |
+| `POST /auth/logout`    | authenticated | none                                       | `204`, the session cookie is cleared |
+| `POST /employees`      | admin         | `name`, `email`, `role`, `password`        | `201`, the new employee              |
+| `GET /employees`       | admin         | none                                       | `200`, an array of all employees     |
+| `GET /employees/:id`   | admin         | none                                       | `200`, the employee                  |
+| `PATCH /employees/:id` | admin         | any of `name`, `email`, `role`, `isActive` | `200`, the changed employee          |
 
 `POST /auth/login` needs a JSON body and `Content-Type: application/json`. The letter case of the email does not matter. The session ends 7 days after login, and use does not extend it. Its token is only in the `HttpOnly` cookie `session`, never in the response body.
 
@@ -132,15 +133,24 @@ An employee in a response looks like this:
 
 Only an admin can use the `/employees` endpoints. Staff always get `403`, also with an invalid `id` or body.
 
-`POST /employees` needs a JSON body and `Content-Type: application/json`. The rules for the name, email and password are the same as in the command that creates the first admin. The `role` is `admin` or `staff`. The new employee is active and can log in at once. If the admin logs out before the employee is stored, the request returns `401` and creates nothing.
+`POST /employees` needs a JSON body and `Content-Type: application/json`. The rules for the name, email and password are the same as in the command that creates the first admin. The `role` is `admin` or `staff`. The new employee is active and can log in at once. If the admin logs out, is deactivated or loses the role before the employee is stored, the request returns `401` or `403` and creates nothing.
 
-`GET /employees` has no pagination. In `GET /employees/:id`, the `id` is a positive integer. Another format returns `400`, and an `id` that does not exist returns `404`.
+`GET /employees` has no pagination and includes deactivated employees. An `id` in a path is a positive integer. Another format returns `400`, and an `id` that does not exist returns `404`.
+
+`PATCH /employees/:id` needs a JSON body and `Content-Type: application/json`. It changes only the fields in the body. An empty body or an unknown field returns `400`. If a request fails, nothing is changed.
+
+- `role`: the new role takes effect on the next request of the employee. A new role or email does not end sessions.
+- `isActive`: `false` deactivates the employee and ends all their sessions at once. They cannot log in, but they stay in the list. `true` reactivates them. Their old sessions stay ended, so they must log in again.
+
+Admins can change their own name and email, but not their own role or status: that returns `409`. So at least one active admin always remains. If the admin logs out, is deactivated or loses the role before the change is stored, the request returns `401` or `403` and changes nothing.
 
 ```sh
 # employee.json: {"name":"Taras Bondar","email":"taras@shop.example","role":"staff","password":"..."}
 curl -i -b cookies.txt -H "Content-Type: application/json" -d @employee.json http://localhost:3000/employees
 curl -i -b cookies.txt http://localhost:3000/employees
 curl -i -b cookies.txt http://localhost:3000/employees/2
+curl -i -b cookies.txt -X PATCH -H "Content-Type: application/json" -d '{"role":"admin"}' http://localhost:3000/employees/2
+curl -i -b cookies.txt -X PATCH -H "Content-Type: application/json" -d '{"isActive":false}' http://localhost:3000/employees/2
 ```
 
 Delete `employee.json` afterwards. It contains a password.
@@ -159,6 +169,7 @@ Errors have the format `{"error":{"code":"...","message":"..."}}`:
 | `403`  | `FORBIDDEN`              | The role of the employee does not allow the action   |
 | `404`  | `NOT_FOUND`              | The path or the employee does not exist              |
 | `409`  | `EMAIL_TAKEN`            | Another employee already has the email               |
+| `409`  | `CANNOT_MODIFY_SELF`     | Admins cannot change their own role or status        |
 | `413`  | `PAYLOAD_TOO_LARGE`      | The body is too large                                |
 | `415`  | `UNSUPPORTED_MEDIA_TYPE` | The body is not `application/json`                   |
 | `429`  | `TOO_MANY_REQUESTS`      | A login limit is exceeded                            |

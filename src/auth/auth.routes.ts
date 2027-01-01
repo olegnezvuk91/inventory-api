@@ -51,12 +51,17 @@ export function createAuthRouter({
   // The limit must stay before the body is parsed.
   router.post("/auth/login", limitLoginRequests, jsonBody, async (req, res) => {
     const { email, password } = validateBody(loginSchema, req.body);
-    const employee = await limitFailedLogins(
+    const { employee, token } = await limitFailedLogins(
       `${getAddressKey(req)} ${email}`,
-      () => verifyCredentials(email, password),
+      async () => {
+        const employee = await verifyCredentials(email, password);
+        const token = createSession(db, employee.id, readSessionCookie(req));
+        // They were deactivated while the password was being verified.
+        if (token === undefined) throw invalidCredentials();
+        return { employee, token };
+      },
     );
 
-    const token = createSession(db, employee.id, readSessionCookie(req));
     setSessionCookie(res, token, config.cookieSecure);
     res.json(toEmployeeResponse(employee));
   });
@@ -84,11 +89,7 @@ export function createAuthRouter({
       ? await passwordHasher.verify(password, employee.passwordHash)
       : await spendHashingTime(password);
     if (!employee?.isActive || !isPasswordCorrect) {
-      throw new HttpError(
-        401,
-        "INVALID_CREDENTIALS",
-        "Email or password is incorrect",
-      );
+      throw invalidCredentials();
     }
     return employee;
   }
@@ -98,4 +99,13 @@ export function createAuthRouter({
     await passwordHasher.hash(password);
     return false;
   }
+}
+
+// The same for every reason, so that the response does not reveal it.
+function invalidCredentials(): HttpError {
+  return new HttpError(
+    401,
+    "INVALID_CREDENTIALS",
+    "Email or password is incorrect",
+  );
 }

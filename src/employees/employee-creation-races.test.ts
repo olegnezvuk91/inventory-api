@@ -6,11 +6,14 @@ import {
   type PasswordHasher,
 } from "../auth/password-hasher.ts";
 import {
+  adminInput,
   createEmployee,
   createTestAppWithAdmin,
   logIn,
   staffInput,
+  updateEmployee,
 } from "../testing/test-app.ts";
+import { createFirstAdmin } from "./first-admin.ts";
 
 /**
  * Wraps the real hasher and pauses `hash`, but not `verify`, so login works.
@@ -90,3 +93,34 @@ test("a logout of the admin during hashing stops the creation", async () => {
     "olena@shop.example",
   ]);
 });
+
+test.each([
+  ["a demotion", { role: "staff" }, 403, "FORBIDDEN"],
+  ["a deactivation", { isActive: false }, 401, "UNAUTHENTICATED"],
+])(
+  "%s of the admin during hashing stops the creation",
+  async (_case, changes, status, code) => {
+    const { hasher, started, resume } = pauseNewHashes(1);
+    const { app, db } = await createTestAppWithAdmin({
+      passwordHasher: hasher,
+    });
+    const other = { ...adminInput, name: "Petro", email: "petro@shop.example" };
+    await createFirstAdmin(db, other);
+    const cookie = await logIn(app);
+    const otherCookie = await logIn(app, { email: other.email });
+
+    const creation = Promise.all([createEmployee(app, cookie)]);
+    await started;
+    const update = await updateEmployee(app, otherCookie, 1, changes);
+    expect(update.status).toBe(200);
+    resume();
+
+    const [response] = await creation;
+    expect(response.status).toBe(status);
+    expect(response.body).toMatchObject({ error: { code } });
+    expect(await listEmails(app, otherCookie)).toEqual([
+      "olena@shop.example",
+      "petro@shop.example",
+    ]);
+  },
+);
