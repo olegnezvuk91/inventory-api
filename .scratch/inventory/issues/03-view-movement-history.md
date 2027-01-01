@@ -1,6 +1,6 @@
 # 03: View movement history
 
-Status: ready-for-agent
+Status: done
 
 **Spec:** [Inventory](../spec.md)
 
@@ -16,26 +16,26 @@ Every employee can see the movements of one product, from the newest to the olde
 
 ### History
 
-- [ ] `GET /products/:id/movements` returns an array of the movements of that product only, ordered by `id` from the newest to the oldest.
-- [ ] Each movement has the same fields and values as the recorded movement, except `employee.name`, which always shows the current name of the employee.
-- [ ] `employee` has the current name of the employee, also after the name has changed and after the employee has been deactivated. There is no email.
-- [ ] A product without movements returns an empty array.
-- [ ] An unknown product returns `404`, and an invalid `id` returns `400`.
+- [x] `GET /products/:id/movements` returns an array of the movements of that product only, ordered by `id` from the newest to the oldest.
+- [x] Each movement has the same fields and values as the recorded movement, except `employee.name`, which always shows the current name of the employee.
+- [x] `employee` has the current name of the employee, also after the name has changed and after the employee has been deactivated. There is no email.
+- [x] A product without movements returns an empty array.
+- [x] An unknown product returns `404`, and an invalid `id` returns `400`.
 
 ### Pages
 
-- [ ] Without `limit`, at most 50 movements are returned. `limit` accepts 1 to 200.
-- [ ] `before` returns only movements with a smaller `id`. An empty array means that there are no more movements.
-- [ ] If new movements are recorded between two pages, the next page with `before` neither repeats nor misses an older movement.
-- [ ] `limit` of 0, 201, `1.5` or `abc`, and `before` of 0, `-1` or `abc`, return `400`.
+- [x] Without `limit`, at most 50 movements are returned. `limit` accepts 1 to 200.
+- [x] `before` returns only movements with a smaller `id`. An empty array means that there are no more movements.
+- [x] If new movements are recorded between two pages, the next page with `before` neither repeats nor misses an older movement.
+- [x] `limit` of 0, 201, `1.5` or `abc`, and `before` of 0, `-1` or `abc`, return `400`.
 
 ### Access
 
-- [ ] Without a session, the endpoint returns `401`. An admin and staff can read the history.
+- [x] Without a session, the endpoint returns `401`. An admin and staff can read the history.
 
 ### Documentation
 
-- [ ] The README describes the endpoint and the pages. It explains how to check the history for a duplicate before repeating a request.
+- [x] The README describes the endpoint and the pages. It explains how to check the history for a duplicate before repeating a request.
 
 ## Manual API checks
 
