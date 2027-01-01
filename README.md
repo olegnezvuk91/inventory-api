@@ -19,11 +19,12 @@ npm ci
 
 The defaults work without any configuration. To override them, copy `.env.example` to `.env` and edit it.
 
-| Variable        | Default               | Description                                                                                      |
-| --------------- | --------------------- | ------------------------------------------------------------------------------------------------ |
-| `PORT`          | `3000`                | Port that the server listens on                                                                  |
-| `DATABASE_PATH` | `./data/inventory.db` | Path to the SQLite database file                                                                 |
-| `COOKIE_SECURE` | `true`                | `true` or `false`. Whether the session cookie is `Secure`. Use `false` only for local HTTP work. |
+| Variable         | Default               | Description                                                                                                                                     |
+| ---------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PORT`           | `3000`                | Port that the server listens on                                                                                                                 |
+| `DATABASE_PATH`  | `./data/inventory.db` | Path to the SQLite database file                                                                                                                |
+| `COOKIE_SECURE`  | `true`                | `true` or `false`. Whether the session cookie is `Secure`. Use `false` only for local HTTP work.                                                |
+| `ALLOWED_ORIGIN` | not set               | The one exact origin of the browser client, for example `https://shop.example`. Lower case, without a path, a trailing slash or a default port. |
 
 An invalid value stops the server with an error.
 
@@ -81,6 +82,8 @@ Every endpoint requires a session, except `GET /health` and `POST /auth/login`. 
 
 An employee can be logged in on several clients at once. `POST /auth/logout` ends only the current session, and its token stops working at once. A login from a client that already has a session replaces that session. A failed login does not change it.
 
+Every request with a method other than `GET`, `HEAD` or `OPTIONS` passes an `Origin` check before anything else, including login and logout. A request with an `Origin` header is accepted only if it is exactly `ALLOWED_ORIGIN`. Another scheme, port or subdomain and `null` are rejected. If `ALLOWED_ORIGIN` is not set, every `Origin` is rejected. Clients that do not send the header, such as curl and Postman, are accepted. The API sends no CORS headers, so a browser client must be served from the same origin as the API.
+
 To try it over local HTTP, start the server with `COOKIE_SECURE=false`. Otherwise the client does not send the cookie back. Write the body to a file first, so that the password does not get into the shell history:
 
 ```sh
@@ -113,6 +116,7 @@ Errors have the format `{"error":{"code":"...","message":"..."}}`:
 | `400`  | `VALIDATION_ERROR`       | The input is invalid. The message names the fields   |
 | `401`  | `UNAUTHENTICATED`        | The session is missing, unknown, expired or ended    |
 | `401`  | `INVALID_CREDENTIALS`    | Login failed. The reason is not given                |
+| `403`  | `ORIGIN_NOT_ALLOWED`     | The `Origin` header is not `ALLOWED_ORIGIN`          |
 | `404`  | `NOT_FOUND`              | The path does not exist                              |
 | `413`  | `PAYLOAD_TOO_LARGE`      | The body is too large                                |
 | `415`  | `UNSUPPORTED_MEDIA_TYPE` | The body is not `application/json`                   |

@@ -3,6 +3,8 @@ export interface Config {
   databasePath: string;
   /** Whether the session cookie is sent only over HTTPS. */
   cookieSecure: boolean;
+  /** The only origin that browser clients may use. */
+  allowedOrigin?: string | undefined;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
@@ -10,6 +12,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     port: parsePort(env.PORT ?? "3000"),
     databasePath: parseDatabasePath(env.DATABASE_PATH ?? "./data/inventory.db"),
     cookieSecure: parseCookieSecure(env.COOKIE_SECURE ?? "true"),
+    allowedOrigin: parseAllowedOrigin(env.ALLOWED_ORIGIN),
   };
 }
 
@@ -37,4 +40,21 @@ function parseCookieSecure(value: string): boolean {
     );
   }
   return value === "true";
+}
+
+function parseAllowedOrigin(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+
+  // The pattern rejects "*" and ",", which `URL` accepts in a host. The
+  // comparison rejects everything that a browser would write differently.
+  if (
+    !/^https?:\/\/[a-z0-9.:[\]_-]+$/.test(value) ||
+    URL.parse(value)?.origin !== value
+  ) {
+    throw new Error(
+      // The value may contain a password, so the message must not repeat it.
+      `ALLOWED_ORIGIN must be one exact origin in lower case without a path or default port, for example "https://shop.example"`,
+    );
+  }
+  return value;
 }

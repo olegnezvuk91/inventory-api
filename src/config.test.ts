@@ -14,12 +14,14 @@ test("reads every setting from the environment", () => {
     PORT: "8080",
     DATABASE_PATH: "/var/lib/shop.db",
     COOKIE_SECURE: "false",
+    ALLOWED_ORIGIN: "https://shop.example",
   };
 
   expect(loadConfig(env)).toEqual({
     port: 8080,
     databasePath: "/var/lib/shop.db",
     cookieSecure: false,
+    allowedOrigin: "https://shop.example",
   });
 });
 
@@ -54,3 +56,59 @@ test.each(["", "TRUE", "0", "no", " false"])(
     );
   },
 );
+
+test("has no allowed origin when ALLOWED_ORIGIN is not set", () => {
+  expect(loadConfig({}).allowedOrigin).toBeUndefined();
+});
+
+test.each([
+  "https://shop.example",
+  "https://shop.example:8443",
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  "http://[::1]:5173",
+])("accepts the ALLOWED_ORIGIN %j", (origin) => {
+  expect(loadConfig({ ALLOWED_ORIGIN: origin }).allowedOrigin).toBe(origin);
+});
+
+test.each([
+  "",
+  " ",
+  "null",
+  "*",
+  "shop.example",
+  "https://",
+  "https://shop.example/",
+  "https://shop.example/app",
+  "https://shop.example?a=1",
+  "https://shop.example#a",
+  "https://admin@shop.example",
+  " https://shop.example",
+  "https://shop.example,https://admin.example",
+  "https://shop.example https://admin.example",
+  "https://shop.example,admin.example",
+  "https://*.shop.example",
+  "ftp://shop.example",
+  // Browsers never send these forms, so they would match no request.
+  "https://Shop.example",
+  "https://shop.example:443",
+])("rejects the invalid ALLOWED_ORIGIN %j", (origin) => {
+  expect(() => loadConfig({ ALLOWED_ORIGIN: origin })).toThrow(
+    "ALLOWED_ORIGIN must be one exact origin",
+  );
+});
+
+test("the error for an invalid ALLOWED_ORIGIN does not repeat its value", () => {
+  const value = "https://user:secret-password@host";
+  let message = "";
+
+  try {
+    loadConfig({ ALLOWED_ORIGIN: value });
+  } catch (error) {
+    message = String(error);
+  }
+
+  expect(message).toContain("ALLOWED_ORIGIN must be one exact origin");
+  expect(message).not.toContain("secret-password");
+  expect(message).not.toContain(value);
+});
