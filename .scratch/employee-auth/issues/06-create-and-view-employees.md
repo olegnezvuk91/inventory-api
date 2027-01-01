@@ -1,6 +1,6 @@
 # 06: Create and view employees
 
-Status: ready-for-agent
+Status: done
 
 Blocked by: 03, 05
 
@@ -14,18 +14,18 @@ An admin creates an employee with a name, an email, a role and an initial passwo
 
 ## Acceptance criteria
 
-- [ ] `POST /employees` returns `201` and the new active employee, who can log in with the given password.
-- [ ] `GET /employees` returns all employees without pagination. `GET /employees/:id` returns one.
-- [ ] Responses contain exactly the agreed employee fields. Passwords and hashes are absent from responses and logs.
-- [ ] Staff get `403 FORBIDDEN` on all three endpoints, also with an invalid `id` or an invalid body. Without a session the result is `401`.
-- [ ] Invalid input returns `400 VALIDATION_ERROR`. The rules for the name, email and password are the same as in the first admin command. Tests cover the password limits of 15 and 128 code points and a password with spaces at both ends.
-- [ ] An `id` with an invalid format returns `400 VALIDATION_ERROR`. A valid `id` that does not exist returns `404 NOT_FOUND`.
-- [ ] An email that is taken, also in another letter case, returns `409 EMAIL_TAKEN`.
-- [ ] Two simultaneous requests with the same email create one employee. One request returns `201` and the other `409`.
-- [ ] After hashing, the transaction that creates the employee checks that the session of the admin is valid, that they are active, and that they still have the role `admin`. If a check fails, nothing is created.
-- [ ] Logout of the admin while the password is being hashed returns `401 UNAUTHENTICATED` and creates nothing.
-- [ ] The README describes the endpoints.
-- [ ] Tests, lint, typecheck and the format check pass, and the code review is done.
+- [x] `POST /employees` returns `201` and the new active employee, who can log in with the given password.
+- [x] `GET /employees` returns all employees without pagination. `GET /employees/:id` returns one.
+- [x] Responses contain exactly the agreed employee fields. Passwords and hashes are absent from responses and logs.
+- [x] Staff get `403 FORBIDDEN` on all three endpoints, also with an invalid `id` or an invalid body. Without a session the result is `401`.
+- [x] Invalid input returns `400 VALIDATION_ERROR`. The rules for the name, email and password are the same as in the first admin command. Tests cover the password limits of 15 and 128 code points and a password with spaces at both ends.
+- [x] An `id` with an invalid format returns `400 VALIDATION_ERROR`. A valid `id` that does not exist returns `404 NOT_FOUND`.
+- [x] An email that is taken, also in another letter case, returns `409 EMAIL_TAKEN`.
+- [x] Two simultaneous requests with the same email create one employee. One request returns `201` and the other `409`.
+- [x] After hashing, the transaction that creates the employee checks that the session of the admin is valid, that they are active, and that they still have the role `admin`. If a check fails, nothing is created.
+- [x] Logout of the admin while the password is being hashed returns `401 UNAUTHENTICATED` and creates nothing.
+- [x] The README describes the endpoints.
+- [x] Tests, lint, typecheck and the format check pass, and the code review is done.
 
 ## Testing
 
