@@ -27,6 +27,7 @@ const createProductSchema = strictBodySchema({
 });
 
 const updateProductSchema = createProductSchema
+  .extend({ isActive: z.boolean("must be true or false") })
   .partial()
   .refine((changes) => Object.keys(changes).length > 0, {
     error: "must have at least one field",
@@ -89,7 +90,9 @@ export function createProductsRouter({ db }: AppDependencies): Router {
     const changed = db.transaction(
       (tx) => {
         recheckAdmin(tx, getCurrentSessionToken(res));
+        // If a request breaks several rules, the order decides the error.
         checkUnitChange(tx, id, changes.unit);
+        checkDeactivation(tx, id, changes.isActive);
         const product = updateProduct(tx, id, changes);
         return toProductResponse(product, getStockThousandths(tx, id));
       },
@@ -132,6 +135,22 @@ function checkUnitChange(
       409,
       "UNIT_LOCKED",
       "The unit cannot be changed after the first movement",
+    );
+  }
+}
+
+/** Keeps goods from being hidden in the warehouse. */
+function checkDeactivation(
+  tx: Pick<Database, "select">,
+  id: number,
+  isActive: ProductChanges["isActive"],
+): void {
+  // An unknown product has no stock. The update reports it.
+  if (isActive === false && getStockThousandths(tx, id) > 0) {
+    throw new HttpError(
+      409,
+      "PRODUCT_HAS_STOCK",
+      "A product with stock cannot be deactivated",
     );
   }
 }

@@ -88,7 +88,9 @@ function recordMovement(
       (tx) => {
         const employee = recheckSession(tx, getCurrentSessionToken(res));
         // The unit can change until the first movement of the product.
-        const { unit } = requireProduct(tx, productId);
+        const { unit, isActive } = requireProduct(tx, productId);
+        // Must stay before the checks of the quantity and the stock.
+        checkActive(isActive);
         checkFitsUnit(quantityThousandths, unit);
         const stockThousandths = getStockThousandths(tx, productId);
         if (type === "write_off") {
@@ -113,6 +115,16 @@ function recordMovement(
     );
     res.status(201).json(recorded);
   };
+}
+
+function checkActive(isActive: boolean): void {
+  if (!isActive) {
+    throw new HttpError(
+      409,
+      "PRODUCT_DEACTIVATED",
+      "The product is deactivated",
+    );
+  }
 }
 
 function checkFitsUnit(quantityThousandths: number, unit: Unit): void {
@@ -156,7 +168,7 @@ function checkMaximumStock(
 /** Returns the product. Throws if it does not exist. */
 function requireProduct(db: Pick<Database, "select">, productId: number) {
   const product = db
-    .select({ unit: products.unit })
+    .select({ unit: products.unit, isActive: products.isActive })
     .from(products)
     .where(eq(products.id, productId))
     .get();
