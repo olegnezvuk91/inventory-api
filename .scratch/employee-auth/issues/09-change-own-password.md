@@ -1,6 +1,6 @@
 # 09: Change your own password
 
-Status: ready-for-agent
+Status: done
 
 Blocked by: 05, 08
 
@@ -16,22 +16,22 @@ The limit works like the limit for failed logins in ticket 05, with the employee
 
 ## Acceptance criteria
 
-- [ ] `PUT /auth/password` with the correct current password returns `204`. The new password works for login and the old one does not.
-- [ ] The password change and the deletion of all other sessions of the employee are one transaction. The current session stays valid.
-- [ ] A wrong current password returns `400 INVALID_CURRENT_PASSWORD` and changes nothing.
-- [ ] The rules for a new password apply, and the password is not trimmed. An invalid new password returns `400 VALIDATION_ERROR`.
-- [ ] Without a session the result is `401 UNAUTHENTICATED`.
-- [ ] After 10 `INVALID_CURRENT_PASSWORD` results within a fixed window for one employee, the next attempt in that window returns `429 TOO_MANY_REQUESTS`, also from another session and with the correct password. Other employees are not affected.
-- [ ] Only `INVALID_CURRENT_PASSWORD` counts as a failed attempt. Successful changes and all other errors, such as validation errors, `401 UNAUTHENTICATED` and unexpected errors, do not count.
-- [ ] Attempts are allowed again when the fixed window ends, 15 minutes after its first counted attempt.
-- [ ] Parallel requests cannot bypass the limit. A failed attempt is reserved before the asynchronous password verification and released if the result is not a failure. At most 10 attempts are reserved and running at once for one employee, and further requests get `429` without running Argon2id. This maximum also holds across a window boundary.
-- [ ] Counters are stored in memory, are local to each application instance, and reset on process restart.
-- [ ] Logout while the password is being hashed returns `401 UNAUTHENTICATED` and changes nothing.
-- [ ] If two requests from one session with the same current password run at the same time, one returns `204` and the other `400 INVALID_CURRENT_PASSWORD`. The password from the successful request stays.
-- [ ] Passwords and hashes are absent from responses and logs.
-- [ ] The README describes the endpoint and the limit.
-- [ ] All 14 acceptance criteria of the parent spec are met. This is the last ticket, so check them for the whole feature.
-- [ ] Tests, lint, typecheck and the format check pass, and the code review is done.
+- [x] `PUT /auth/password` with the correct current password returns `204`. The new password works for login and the old one does not.
+- [x] The password change and the deletion of all other sessions of the employee are one transaction. The current session stays valid.
+- [x] A wrong current password returns `400 INVALID_CURRENT_PASSWORD` and changes nothing.
+- [x] The rules for a new password apply, and the password is not trimmed. An invalid new password returns `400 VALIDATION_ERROR`.
+- [x] Without a session the result is `401 UNAUTHENTICATED`.
+- [x] After 10 `INVALID_CURRENT_PASSWORD` results within a fixed window for one employee, the next attempt in that window returns `429 TOO_MANY_REQUESTS`, also from another session and with the correct password. Other employees are not affected.
+- [x] Only `INVALID_CURRENT_PASSWORD` counts as a failed attempt. Successful changes and all other errors, such as validation errors, `401 UNAUTHENTICATED` and unexpected errors, do not count.
+- [x] Attempts are allowed again when the fixed window ends, 15 minutes after its first counted attempt.
+- [x] Parallel requests cannot bypass the limit. A failed attempt is reserved before the asynchronous password verification and released if the result is not a failure. At most 10 attempts are reserved and running at once for one employee, and further requests get `429` without running Argon2id. This maximum also holds across a window boundary.
+- [x] Counters are stored in memory, are local to each application instance, and reset on process restart.
+- [x] Logout while the password is being hashed returns `401 UNAUTHENTICATED` and changes nothing.
+- [x] If two requests from one session with the same current password run at the same time, one returns `204` and the other `400 INVALID_CURRENT_PASSWORD`. The password from the successful request stays.
+- [x] Passwords and hashes are absent from responses and logs.
+- [x] The README describes the endpoint and the limit.
+- [x] All 14 acceptance criteria of the parent spec are met. This is the last ticket, so check them for the whole feature.
+- [x] Tests, lint, typecheck and the format check pass, and the code review is done.
 
 ## Testing
 
