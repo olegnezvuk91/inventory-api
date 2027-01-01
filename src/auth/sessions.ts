@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, eq, gt, lte, or } from "drizzle-orm";
+import { and, eq, gt, lte, ne, or } from "drizzle-orm";
 import type { Database } from "../db/database.ts";
 import { employees, sessions } from "../db/schema.ts";
 import { employeeColumns, type Employee } from "../employees/employee.ts";
@@ -94,6 +94,22 @@ export function deleteEmployeeSessions(
   employeeId: number,
 ): void {
   tx.delete(sessions).where(eq(sessions.employeeId, employeeId)).run();
+}
+
+/** Ends every session of the employee except the one with `currentToken`. */
+export function deleteOtherSessions(
+  tx: Pick<Database, "delete">,
+  employeeId: number,
+  currentToken: string,
+): void {
+  tx.delete(sessions)
+    .where(
+      and(
+        eq(sessions.employeeId, employeeId),
+        ne(sessions.tokenHash, hashToken(currentToken)),
+      ),
+    )
+    .run();
 }
 
 function hashToken(token: string): string {

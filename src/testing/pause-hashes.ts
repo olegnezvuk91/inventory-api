@@ -30,3 +30,38 @@ export function pauseNewHashes(count: number): {
     resume: pause.resolve,
   };
 }
+
+/**
+ * Wraps the real hasher. After `pause`, every `hash` and `verify` waits until
+ * `resume` is called. The counts include only the calls since `pause`.
+ */
+export function createPausableHasher() {
+  let resumed = Promise.resolve();
+  let resume = () => {};
+  let started = 0;
+  let finished = 0;
+
+  async function run<T>(operation: () => Promise<T>): Promise<T> {
+    started++;
+    await resumed;
+    return operation().finally(() => finished++);
+  }
+
+  const hasher: PasswordHasher = {
+    hash: (...args) => run(() => passwordHasher.hash(...args)),
+    verify: (...args) => run(() => passwordHasher.verify(...args)),
+  };
+  return {
+    hasher,
+    pause: () => {
+      ({ promise: resumed, resolve: resume } = Promise.withResolvers<void>());
+      started = 0;
+      finished = 0;
+    },
+    resume: () => {
+      resume();
+    },
+    started: () => started,
+    finished: () => finished,
+  };
+}

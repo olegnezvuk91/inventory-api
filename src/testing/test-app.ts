@@ -109,9 +109,18 @@ export function resetPassword(
     .send(body);
 }
 
+/** Changes the own password through the API. */
+export function changePassword(
+  app: Express,
+  cookie: string,
+  body: object,
+): request.Test {
+  return request(app).put("/auth/password").set("Cookie", cookie).send(body);
+}
+
 /** An application with an admin and a staff employee, both logged in. */
-export async function createTestShop() {
-  const { app, db } = await createTestAppWithAdmin();
+export async function createTestShop(overrides: Overrides = {}) {
+  const { app, db } = await createTestAppWithAdmin(overrides);
   const adminCookie = await logIn(app);
   await createEmployee(app, adminCookie);
   const staffCookie = await logIn(app, { email: staffInput.email });

@@ -138,6 +138,7 @@ There is no public registration. Someone with access to the server creates the f
 - "Public" means the exact method and path. Express answers `HEAD` and `OPTIONS` automatically for a path that has a `GET` or another route, so a public route must not answer them before the authentication check. Without a session, `HEAD /health`, `OPTIONS /health` and `OPTIONS /auth/login` return `401`. With a session, `HEAD` behaves like the matching `GET`, without a body.
 - The checks run in this order: `Origin`, authentication, role, body format, validation.
 - Login has no authentication or role step. Its order is: `Origin`, limit for the IP address, body format, validation, limit for the IP address and email, password verification.
+- Own password change has no role step. Its order is: `Origin`, authentication, body format, validation, limit for the employee, password verification.
 
 ### Configuration
 
@@ -193,13 +194,13 @@ Errors keep the existing format `{ error: { code, message } }`.
 
 ### Limits
 
-- Both login rate limits use fixed 15-minute windows starting with the first counted request for the corresponding key. For failed logins, a reserved attempt is a counted request, also if it is released later. When a window ends, the full limit is available again.
+- All three limits use fixed 15-minute windows starting with the first counted request for the corresponding key. For the two limits for failed attempts, a reserved attempt is a counted request, also if it is released later. When a window ends, the full limit is available again.
 - Fixed windows may allow bursts across adjacent window boundaries. This is accepted.
 - The IP key is the IP address of the client. All addresses of one IPv6 `/56` network have the same key.
 - Login: 10 failed attempts within a fixed window for each pair of normalized email and IP key. Only `INVALID_CREDENTIALS` counts as a failure.
 - Login: 100 requests within a fixed window for each IP key. This limit applies before the body is parsed or validated. It counts every `POST /auth/login` request that passes the `Origin` check, including successful logins, malformed JSON, a wrong content type and invalid input.
-- Own password change: 10 failed attempts in 15 minutes for each employee. Only `INVALID_CURRENT_PASSWORD` counts as a failure.
-- Parallel requests cannot bypass a limit. The request limit counts a request when it arrives. The two limits for failed attempts reserve an attempt before password verification starts, and release it if the result is not a failure. At most 10 verifications can therefore run at once for one pair or one employee, and further requests get `429` without running Argon2id. For login, this maximum also holds across the boundary of two windows.
+- Own password change: 10 failed attempts within a fixed window for each employee, across all their sessions and IP addresses. Only `INVALID_CURRENT_PASSWORD` counts as a failure. Successful changes and all other errors do not count.
+- Parallel requests cannot bypass a limit. The request limit counts a request when it arrives. The two limits for failed attempts reserve an attempt before password verification starts, and release it if the result is not a failure. At most 10 verifications can therefore run at once for one pair or one employee, and further requests get `429` without running Argon2id. This maximum also holds across the boundary of two windows.
 - Counters are stored in memory, are local to each application instance, and reset on process restart. Several instances do not share them.
 - Login runs Argon2id also for an unknown email and a deactivated employee, so that the response time does not reveal whether the employee exists.
 
@@ -250,7 +251,7 @@ There are no separate unit tests for middleware, sessions or queries, as long as
 6. **Passwords**: tests check the limits of 15 and 128 code points, including characters that take two UTF-16 code units, that spaces are kept, and that equal passwords have different hashes.
 7. **Secrets**: passwords, hashes and tokens are absent from responses and logs, and the token appears only in `Set-Cookie`. One test sends malformed JSON that contains a password.
 8. **Login**: the three reasons for failure give identical responses. A test confirms that Argon2id runs in all three cases.
-9. **Limits**: tests cover all three limits, also with parallel requests that start before any of them finishes. They check that login requests with malformed or invalid bodies count towards the limit for the IP address, and that `X-Forwarded-For` is ignored without a configured proxy. For the login limits, they also check that a window starts with the first counted request, that at most 10 verifications run at once across a window boundary, that a reserved attempt is released after a success, an unexpected error and a client disconnect during a correct login, and that an IPv6 `/56` network has one key.
+9. **Limits**: tests cover all three limits, also with parallel requests that start before any of them finishes. They check that login requests with malformed or invalid bodies count towards the limit for the IP address, and that `X-Forwarded-For` is ignored without a configured proxy. They also check that a window starts with the first counted request. For both limits for failed attempts, they check that at most 10 verifications run at once across a window boundary, and that a reserved attempt is released after a success, an unexpected error and a client disconnect during an attempt with the correct password. For the login limits, they check that an IPv6 `/56` network has one key.
 10. **Race conditions**: tests cover these cases, and pause hashing where it is involved:
     - deactivation and password reset during login;
     - a changed password hash during an own password change;
@@ -281,7 +282,8 @@ There are no separate unit tests for middleware, sessions or queries, as long as
 - ADR-0002 records why the API uses server-side sessions and not JWT, and how CSRF protection works. The terms are defined in `GLOSSARY.md`.
 - Accepted risk: a stolen admin session can create another admin. Only asking for the password again would prevent this.
 - Accepted risk: an attacker who tries many emails from one IP address is stopped only by the limit of 100 requests.
-- Accepted risk: the login limits use fixed windows, so up to 19 failed logins for one pair, or 199 login requests from one IP key, can arrive within a short time around a window boundary.
+- Accepted risk: the limits use fixed windows, so up to 19 failed logins for one pair, 19 failed password changes for one employee, or 199 login requests from one IP key, can arrive within a short time around a window boundary.
 - Accepted risk: a shop behind one IP address shares the limit of 100 login requests.
+- Accepted risk: the limit for the own password change is shared by all sessions of the employee. Someone with a stolen session can send 10 wrong current passwords in every window, and the employee then gets `429` even with the correct password. To recover, an admin resets the password of the employee, which ends all their sessions, including the stolen one. If the employee is the only admin, someone with access to the server creates another admin with the command, and that admin resets the password.
 - The minimum of 15 characters follows the current NIST recommendation for login with only a password.
 - If the only admin forgets their password, a new admin created with the command can reset it.

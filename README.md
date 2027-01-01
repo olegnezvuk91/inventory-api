@@ -1,6 +1,6 @@
 # Inventory API
 
-Inventory API for a small shop. It currently has a health check, login for employees, endpoints for admins to create, view, change and deactivate employees and reset their passwords, and a command that creates the first admin. There are no inventory endpoints yet.
+Inventory API for a small shop. It currently has a health check, login for employees, a change of the own password, endpoints for admins to create, view, change and deactivate employees and reset their passwords, and a command that creates the first admin. There are no inventory endpoints yet.
 
 Stack: Node.js, TypeScript, Express 5, Drizzle ORM and SQLite.
 
@@ -80,6 +80,7 @@ Every endpoint requires a session, except `GET /health` and `POST /auth/login`. 
 | `POST /auth/login`            | public        | `email`, `password`                        | `200`, the employee, session cookie  |
 | `GET /auth/me`                | authenticated | none                                       | `200`, the logged-in employee        |
 | `POST /auth/logout`           | authenticated | none                                       | `204`, the session cookie is cleared |
+| `PUT /auth/password`          | authenticated | `currentPassword`, `newPassword`           | `204`                                |
 | `POST /employees`             | admin         | `name`, `email`, `role`, `password`        | `201`, the new employee              |
 | `GET /employees`              | admin         | none                                       | `200`, an array of all employees     |
 | `GET /employees/:id`          | admin         | none                                       | `200`, the employee                  |
@@ -103,7 +104,7 @@ Addresses from the same IPv6 `/56` network count as one address.
 
 The counters are in the memory of one server process (`MemoryStore`):
 
-- A restart resets all limits.
+- A restart resets all limits, also the one for password changes.
 - Several server processes do not share the counters. Each one applies the limits separately, so a client can get up to the limit from each of them. Run one process if the limits must be exact.
 
 To try it over local HTTP, start the server with `COOKIE_SECURE=false`. Otherwise the client does not send the cookie back. Write the body to a file first, so that the password does not get into the shell history:
@@ -116,6 +117,23 @@ curl -i -b cookies.txt -c cookies.txt -X POST http://localhost:3000/auth/logout
 ```
 
 Delete `login.json` and `cookies.txt` afterwards. Both contain secrets.
+
+### Change your own password
+
+`PUT /auth/password` replaces the password of the logged-in employee, whatever their role. It needs a JSON body and `Content-Type: application/json`. `currentPassword` is the password that they have now. The rules for `newPassword` are the same as for a new employee.
+
+All other sessions of the employee end at once. The current one stays valid. A wrong current password returns `400` with `INVALID_CURRENT_PASSWORD` and changes nothing. If the session ends before the new password is stored, the request returns `401` and changes nothing.
+
+After 10 wrong current passwords in 15 minutes for one employee, the endpoint returns `429`, also from another session and with the correct password. Only `INVALID_CURRENT_PASSWORD` counts. Requests that are still being checked count until their result is known. The limit uses a fixed window and the memory of one process, like the login limits, but it is separate from them.
+
+```sh
+# own-password.json: {"currentPassword":"...","newPassword":"..."}
+curl -i -b cookies.txt -X PUT -H "Content-Type: application/json" -d @own-password.json http://localhost:3000/auth/password
+```
+
+Delete `own-password.json` afterwards. It contains passwords.
+
+### Employee in a response
 
 An employee in a response looks like this:
 
@@ -166,21 +184,22 @@ Delete `employee.json` and `password.json` afterwards. Both contain passwords.
 
 Errors have the format `{"error":{"code":"...","message":"..."}}`:
 
-| Status | Code                     | When                                                                       |
-| ------ | ------------------------ | -------------------------------------------------------------------------- |
-| `400`  | `INVALID_JSON`           | The body is malformed JSON                                                 |
-| `400`  | `VALIDATION_ERROR`       | The input is invalid. The message names the fields                         |
-| `401`  | `UNAUTHENTICATED`        | The session is missing, unknown, expired or ended                          |
-| `401`  | `INVALID_CREDENTIALS`    | Login failed. The reason is not given                                      |
-| `403`  | `ORIGIN_NOT_ALLOWED`     | The `Origin` header is not `ALLOWED_ORIGIN`                                |
-| `403`  | `FORBIDDEN`              | The role of the employee does not allow the action                         |
-| `404`  | `NOT_FOUND`              | The path or the employee does not exist                                    |
-| `409`  | `EMAIL_TAKEN`            | Another employee already has the email                                     |
-| `409`  | `CANNOT_MODIFY_SELF`     | Admins cannot change their own role or status, or reset their own password |
-| `413`  | `PAYLOAD_TOO_LARGE`      | The body is too large                                                      |
-| `415`  | `UNSUPPORTED_MEDIA_TYPE` | The body is not `application/json`                                         |
-| `429`  | `TOO_MANY_REQUESTS`      | A login limit is exceeded                                                  |
-| `500`  | `INTERNAL_SERVER_ERROR`  | An unexpected error. The details are only in the log                       |
+| Status | Code                       | When                                                                       |
+| ------ | -------------------------- | -------------------------------------------------------------------------- |
+| `400`  | `INVALID_JSON`             | The body is malformed JSON                                                 |
+| `400`  | `VALIDATION_ERROR`         | The input is invalid. The message names the fields                         |
+| `400`  | `INVALID_CURRENT_PASSWORD` | The current password is wrong in a change of the own password              |
+| `401`  | `UNAUTHENTICATED`          | The session is missing, unknown, expired or ended                          |
+| `401`  | `INVALID_CREDENTIALS`      | Login failed. The reason is not given                                      |
+| `403`  | `ORIGIN_NOT_ALLOWED`       | The `Origin` header is not `ALLOWED_ORIGIN`                                |
+| `403`  | `FORBIDDEN`                | The role of the employee does not allow the action                         |
+| `404`  | `NOT_FOUND`                | The path or the employee does not exist                                    |
+| `409`  | `EMAIL_TAKEN`              | Another employee already has the email                                     |
+| `409`  | `CANNOT_MODIFY_SELF`       | Admins cannot change their own role or status, or reset their own password |
+| `413`  | `PAYLOAD_TOO_LARGE`        | The body is too large                                                      |
+| `415`  | `UNSUPPORTED_MEDIA_TYPE`   | The body is not `application/json`                                         |
+| `429`  | `TOO_MANY_REQUESTS`        | A limit for logins or password changes is exceeded                         |
+| `500`  | `INTERNAL_SERVER_ERROR`    | An unexpected error. The details are only in the log                       |
 
 ## Run the tests
 
