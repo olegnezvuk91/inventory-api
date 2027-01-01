@@ -9,6 +9,11 @@ import { isUniqueConstraintError } from "../db/unique-constraint.ts";
 import { HttpError } from "../http/errors.ts";
 import { jsonBody, strictBodySchema, validateBody } from "../http/json-body.ts";
 import { handleMalformedId, parseId } from "../http/path-id.ts";
+import { fromThousandths } from "../movements/quantity.ts";
+import {
+  getAllStockThousandths,
+  getStockThousandths,
+} from "../movements/stock.ts";
 import { nameSchema, skuSchema, unitSchema } from "./product-rules.ts";
 
 type Product = typeof products.$inferSelect;
@@ -33,12 +38,18 @@ export function createProductsRouter({ db }: AppDependencies): Router {
       },
       { behavior: "immediate" },
     );
-    res.status(201).json(toProductResponse(product));
+    // A new product has no movements.
+    res.status(201).json(toProductResponse(product, 0));
   });
 
   router.get("/products", (_req, res) => {
     const all = db.select().from(products).orderBy(products.id).all();
-    res.json(all.map(toProductResponse));
+    const stocks = getAllStockThousandths(db);
+    res.json(
+      all.map((product) =>
+        toProductResponse(product, stocks.get(product.id) ?? 0),
+      ),
+    );
   });
 
   router.get("/products/:id", (req, res) => {
@@ -48,7 +59,7 @@ export function createProductsRouter({ db }: AppDependencies): Router {
       .where(eq(products.id, parseId(req.params.id)))
       .get();
     if (!product) throw productNotFound();
-    res.json(toProductResponse(product));
+    res.json(toProductResponse(product, getStockThousandths(db, product.id)));
   });
 
   router.use("/products", handleMalformedId);
@@ -75,15 +86,14 @@ function productNotFound(): HttpError {
 }
 
 /** Lists every field on purpose: a new column must not appear in responses. */
-function toProductResponse(product: Product) {
+function toProductResponse(product: Product, stockThousandths: number) {
   return {
     id: product.id,
     name: product.name,
     sku: product.sku,
     unit: product.unit,
     isActive: product.isActive,
-    // There are no movements yet.
-    stock: 0,
+    stock: fromThousandths(stockThousandths),
     createdAt: product.createdAt.toISOString(),
   };
 }

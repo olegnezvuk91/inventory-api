@@ -1,4 +1,4 @@
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 export const employees = sqliteTable("employees", {
   id: integer("id").primaryKey(),
@@ -24,6 +24,27 @@ export const products = sqliteTable("products", {
     .notNull()
     .$defaultFn(() => new Date()),
 });
+
+export const movements = sqliteTable(
+  "movements",
+  {
+    id: integer("id").primaryKey(),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id),
+    type: text("type", { enum: ["receipt"] }).notNull(),
+    // Always positive. The type gives the direction.
+    quantityThousandths: integer("quantity_thousandths").notNull(),
+    note: text("note"),
+    employeeId: integer("employee_id")
+      .notNull()
+      .references(() => employees.id),
+    createdAt: integer("created_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (table) => [index("movements_product_id_index").on(table.productId)],
+);
 
 export const sessions = sqliteTable("sessions", {
   // The SHA-256 hash of the token in hex. The token itself is never stored.

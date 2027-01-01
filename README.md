@@ -1,6 +1,6 @@
 # Inventory API
 
-Inventory API for a small shop. It currently has a health check, login for employees, a change of the own password, endpoints for admins to create, view, change and deactivate employees and reset their passwords, a command that creates the first admin, and endpoints to create and view products. Movements of products cannot be recorded yet, so the stock is always 0.
+Inventory API for a small shop. It currently has a health check, login for employees, a change of the own password, endpoints for admins to create, view, change and deactivate employees and reset their passwords, a command that creates the first admin, and endpoints to create and view products and to record receipts. Write-offs cannot be recorded yet.
 
 Stack: Node.js, TypeScript, Express 5, Drizzle ORM and SQLite.
 
@@ -89,6 +89,7 @@ Every endpoint requires a session, except `GET /health` and `POST /auth/login`. 
 | `POST /products`              | admin         | `name`, `sku`, `unit`                      | `201`, the new product               |
 | `GET /products`               | authenticated | none                                       | `200`, an array of all products      |
 | `GET /products/:id`           | authenticated | none                                       | `200`, the product                   |
+| `POST /products/:id/receipts` | authenticated | `quantity`, optional `note`                | `201`, the new movement              |
 
 `POST /auth/login` needs a JSON body and `Content-Type: application/json`. The letter case of the email does not matter. The session ends 7 days after login, and use does not extend it. Its token is only in the `HttpOnly` cookie `session`, never in the response body.
 
@@ -213,6 +214,35 @@ A product in a response looks like this:
   "isActive": true,
   "stock": 0,
   "createdAt": "2026-03-02T09:00:00.000Z"
+}
+```
+
+### Record receipts
+
+Every employee can record a receipt when a product enters the warehouse. The stock of a product is the sum of its movements. A movement cannot be changed or deleted.
+
+`POST /products/:id/receipts` needs a JSON body and `Content-Type: application/json`. An unknown field returns `400`. The server sets the time and the employee. If the employee logs out or is deactivated before the receipt is stored, the request returns `401` and records nothing.
+
+- `quantity`: a number greater than 0 and at most 1,000,000, in the unit of the product. It has at most 3 decimal places for `kg`, `l` and `m`, and none for `pcs`. Another number returns `400` and is never rounded. The check applies to the number after JSON parsing, so digits beyond the precision of a JavaScript number are not detected.
+- `note`: optional, at most 500 characters. Spaces around it are removed. A missing, `null` or empty note is `null` in the response.
+
+Repeating a request can record the same movement twice. If the response was lost, check the stock of the product before you send the request again.
+
+```sh
+# receipt.json: {"quantity":12.5,"note":"Initial stock"}
+curl -i -b cookies.txt -H "Content-Type: application/json" -d @receipt.json http://localhost:3000/products/1/receipts
+```
+
+A movement in a response looks like this:
+
+```json
+{
+  "id": 1,
+  "type": "receipt",
+  "quantity": 12.5,
+  "note": "Initial stock",
+  "createdAt": "2026-03-02T09:00:00.000Z",
+  "employee": { "id": 2, "name": "Taras Bondar" }
 }
 ```
 

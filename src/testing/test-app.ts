@@ -138,3 +138,25 @@ export function createProduct(
 ): request.Test {
   return request(app).post("/products").set("Cookie", cookie).send(body);
 }
+
+/** Records a receipt through the API. `cookie` is the session of an employee. */
+export function recordReceipt(
+  app: Express,
+  cookie: string,
+  productId: number | string,
+  body: object,
+): request.Test {
+  return request(app)
+    .post(`/products/${productId}/receipts`)
+    .set("Cookie", cookie)
+    .send(body);
+}
+
+/** Views one product through the API. */
+export function getProduct(
+  app: Express,
+  cookie: string,
+  id: number,
+): request.Test {
+  return request(app).get(`/products/${id}`).set("Cookie", cookie);
+}

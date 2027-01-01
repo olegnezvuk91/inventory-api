@@ -36,6 +36,19 @@ export function unauthenticated(): HttpError {
   return new HttpError(401, "UNAUTHENTICATED", "Authentication is required");
 }
 
+/**
+ * Reads the session and the status again. Call it in the transaction that
+ * writes: they can change while the body arrives. Returns the current employee.
+ */
+export function recheckSession(
+  tx: Pick<Database, "select">,
+  sessionToken: string,
+): Employee {
+  const employee = findSessionEmployee(tx, sessionToken);
+  if (!employee) throw unauthenticated();
+  return employee;
+}
+
 /** The logged-in employee. Use it only behind `requireSession`. */
 export function getCurrentEmployee(res: Response): Employee {
   return res.locals.employee as Employee;
